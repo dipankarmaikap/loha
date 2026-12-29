@@ -1,11 +1,11 @@
 import { diagnostic, type Diagnostic } from "../diagnostics/diagnostic"
 import type { Span } from "../diagnostics/span"
-import { keywords, symbols, type Token, type TokenKind } from "./token"
+import { keywords, symbols, type Comment, type Token, type TokenKind } from "./token"
 
-export function lex(source: string, file: string): { tokens: Token[]; diagnostics: Diagnostic[] } {
+export function lex(source: string, file: string): { tokens: Token[]; comments: Comment[]; diagnostics: Diagnostic[] } {
     const lexer = new Lexer(source, file)
     lexer.run()
-    return { tokens: lexer.tokens, diagnostics: lexer.diagnostics }
+    return { tokens: lexer.tokens, comments: lexer.comments, diagnostics: lexer.diagnostics }
 }
 
 const isDigit = (c: string) => c >= "0" && c <= "9"
@@ -16,6 +16,8 @@ type Mark = Omit<Span, "end">
 
 class Lexer {
     readonly tokens: Token[] = []
+    /** Only the formatter needs them. */
+    readonly comments: Comment[] = []
     readonly diagnostics: Diagnostic[] = []
     private at = 0
     private line = 1
@@ -48,7 +50,7 @@ class Lexer {
         }
         if (this.source.startsWith("//", this.at)) {
             while (this.at < this.source.length && this.peek() !== "\n") this.at++
-            return
+            return this.comment(mark)
         }
         if (this.source.startsWith("/*", this.at)) return this.blockComment()
         if (isDigit(c)) return this.number()
@@ -184,6 +186,11 @@ class Lexer {
             else this.at++
         }
         this.at += 2
+        this.comment(mark)
+    }
+
+    private comment(mark: Mark): void {
+        this.comments.push({ text: this.source.slice(mark.start, this.at), span: this.span(mark) })
     }
 
     private newline(): void {

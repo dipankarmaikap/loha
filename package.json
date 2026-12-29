@@ -2,6 +2,7 @@
   "name": "loha",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT OR Apache-2.0",
   "type": "module",
   "description": "Loha reads like TypeScript and compiles to a fast native program, with no garbage collector.",
   "bin": { "loha": "src/cli/main.ts" },

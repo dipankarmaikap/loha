@@ -7,3 +7,4 @@ dist/
 # Local only
 opencode.json
 HANDOVER.md
+*.vsix

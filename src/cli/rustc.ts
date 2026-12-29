@@ -11,7 +11,7 @@ const flags: Record<Mode, string[]> = {
     test: ["-C", "opt-level=1", "-C", "debuginfo=0"],
 }
 
-export type Built = { ok: true; program: string } | { ok: false; error: string }
+export type Built = { ok: true; program: string } | { ok: false; error: string; problem: "rust" | "linker" | "loha" }
 
 /**
  * Compiles Rust source into `folder`. Does nothing when the same source was
@@ -45,16 +45,16 @@ export async function buildRust(rust: string, name: string, mode: Mode, folder: 
         errors = await new Response(result.stderr).text()
         await result.exited
     } catch {
-        return { ok: false, error: "error L0901: the Rust compiler `rustc` was not found\n  fix: install Rust from https://rustup.rs\n  learn more: loha explain L0901" }
+        return { ok: false, problem: "rust", error: "error L0901: the Rust compiler `rustc` was not found\n  fix: run `loha doctor`, which says what to install\n  learn more: loha explain L0901" }
     }
     if (result.exitCode !== 0) {
         writeFileSync(`${base}.log`, errors)
         // A failed link means the computer is missing a tool. Anything else is our mistake.
         const link = /^error: (linking with|linker )/m.test(errors)
         const text = link
-            ? "error L0901: Rust is installed, but it could not put the program together\n  fix: install the linker that Rust needs, see https://rustup.rs. If the program uses a C library, give its folder with `-L`"
+            ? "error L0901: Rust is installed, but it could not put the program together\n  fix: run `loha doctor`, which says what to install. If the program uses a C library, give its folder with `-L`"
             : "error L0902: Loha made Rust code that does not compile. This is a bug in Loha, not in your code"
-        return { ok: false, error: `${text}\n  details: ${base}.log` }
+        return { ok: false, problem: link ? "linker" : "loha", error: `${text}\n  details: ${base}.log` }
     }
     quietly(() => rmSync(`${base}.rs`))
     try {

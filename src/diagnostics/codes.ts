@@ -679,7 +679,7 @@ function main(): void {
     },
     L0901: {
         title: "Rust is not installed",
-        why: "Loha uses the Rust compiler to make the final program. Install it from https://rustup.rs.",
+        why: "Loha uses the Rust compiler to make the final program. Run `loha doctor` to see what is missing and how to install it.",
         bad: null,
         good: null,
     },

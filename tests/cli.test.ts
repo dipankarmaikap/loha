@@ -1,14 +1,16 @@
 import { expect, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
+import { buildRust } from "../src/cli/rustc"
 
-const cli = join(import.meta.dir, "..", "src", "cli", "main.ts")
+/** The source, or a built program: `LOHA=dist/loha bun test tests/cli.test.ts`. */
+const cli = process.env.LOHA ? [resolve(process.env.LOHA)] : [process.execPath, join(import.meta.dir, "..", "src", "cli", "main.ts")]
 
 test("run, build and check from the command line", () => {
     const folder = mkdtempSync(join(tmpdir(), "loha test "))
     const loha = (...args: string[]) => {
-        const r = Bun.spawnSync([process.execPath, cli, ...args], { cwd: folder, stdout: "pipe", stderr: "pipe" })
+        const r = Bun.spawnSync([...cli, ...args], { cwd: folder, stdout: "pipe", stderr: "pipe" })
         return { code: r.exitCode, out: r.stdout.toString().replaceAll("\r\n", "\n"), err: r.stderr.toString() }
     }
     try {
@@ -36,7 +38,7 @@ test("run, build and check from the command line", () => {
 test("the command line protects files and explains what is wrong", async () => {
     const folder = mkdtempSync(join(tmpdir(), "loha files "))
     const loha = (args: string[], cwd = folder) => {
-        const r = Bun.spawnSync([process.execPath, cli, ...args], { cwd, stdout: "pipe", stderr: "pipe" })
+        const r = Bun.spawnSync([...cli, ...args], { cwd, stdout: "pipe", stderr: "pipe" })
         return { code: r.exitCode, out: r.stdout.toString().replaceAll("\r\n", "\n"), err: r.stderr.toString() }
     }
     const write = (name: string, text: string) => writeFileSync(join(folder, name), text)
@@ -73,7 +75,7 @@ test("the command line protects files and explains what is wrong", async () => {
 
         // Several at once, also while the same program is still running.
         write("slow.loha", 'function main(): void { print("start"); sleep(1500); print("end"); }')
-        const start = (args: string[]) => Bun.spawn([process.execPath, cli, ...args], { cwd: folder, stdout: "pipe", stderr: "pipe" })
+        const start = (args: string[]) => Bun.spawn([...cli, ...args], { cwd: folder, stdout: "pipe", stderr: "pipe" })
         const together = [start(["run", "slow.loha"]), start(["run", "slow.loha"]), start(["run", "slow.loha"])]
         for (const p of together) {
             expect(await new Response(p.stdout).text()).toContain("end")
@@ -88,3 +90,52 @@ test("the command line protects files and explains what is wrong", async () => {
         rmSync(folder, { recursive: true, force: true })
     }
 }, 90_000)
+
+test("fmt, doctor and the version", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "loha fmt "))
+    const loha = (args: string[], input = "", env: Record<string, string | undefined> = process.env) => {
+        const r = Bun.spawnSync([...cli, ...args], { cwd: folder, env, stdin: Buffer.from(input), stdout: "pipe", stderr: "pipe" })
+        return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() }
+    }
+    const write = (name: string, text: string) => writeFileSync(join(folder, name), text)
+    const read = (name: string) => readFileSync(join(folder, name), "utf8")
+    try {
+        for (const name of ["sub", ".hidden", "node_modules"]) {
+            mkdirSync(join(folder, name))
+            write(`${name}/a.loha`, "const a=1;")
+        }
+        write("good.loha", "const a = 1;\n")
+        write("other.ts", "const a=1;")
+        expect(loha(["fmt", "--check", "."])).toEqual({ code: 1, out: "sub/a.loha\n", err: "" })
+        expect(read("sub/a.loha")).toBe("const a=1;")
+        expect(loha(["fmt", "."])).toEqual({ code: 0, out: "formatted sub/a.loha\n", err: "" })
+        expect(read("sub/a.loha")).toBe("const a = 1;\n")
+        for (const name of [".hidden/a.loha", "node_modules/a.loha", "other.ts"]) expect(read(name)).toBe("const a=1;")
+        expect(loha(["fmt", "--check", "."])).toEqual({ code: 0, out: "", err: "" })
+
+        // A file with a mistake stays as it is, and the others are still done.
+        write("bad.loha", "const a = ;")
+        write("late.loha", "const a=1;")
+        const mixed = loha(["fmt", "bad.loha", "late.loha"])
+        expect({ code: mixed.code, out: mixed.out }).toEqual({ code: 1, out: "formatted late.loha\n" })
+        expect(mixed.err).toStartWith("error L0110: ")
+        expect(read("bad.loha")).toBe("const a = ;")
+
+        expect(loha(["fmt", "-"], "const a=1;")).toEqual({ code: 0, out: "const a = 1;\n", err: "" })
+        expect(loha(["fmt"]).code).toBe(1)
+        expect(loha(["fmt", "--wrong", "."]).err).toContain("no option")
+
+        expect(loha(["--version"]).out).toMatch(/^loha \d+\.\d+\.\d+\n$/)
+        const healthy = loha(["doctor"])
+        expect(healthy.out).toContain("Everything Loha needs is here.")
+        expect(healthy.code).toBe(0)
+        const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "path"))
+        const without = loha(["doctor"], "", { ...env, PATH: folder })
+        expect(without.out).toContain("`rustc` was not found\n  fix: ")
+        expect(without.code).toBe(1)
+        const unlinked = await buildRust("fn main() {}", "x", "run", folder, ["-C", "linker=no-such-linker"])
+        expect(unlinked).toMatchObject({ ok: false, problem: "linker" })
+    } finally {
+        rmSync(folder, { recursive: true, force: true })
+    }
+}, 60_000)

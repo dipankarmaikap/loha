@@ -5,6 +5,9 @@ import { analyze, compile, type ReadFile } from "../compiler/compile"
 import { explanations, type Code } from "../diagnostics/codes"
 import { formatDiagnostic, toJson } from "../diagnostics/format"
 import type { RustOptions } from "../backend/rust/emit"
+import { format } from "../format/format"
+import { version } from "../../package.json"
+import { doctor } from "./doctor"
 import { buildRust, type Mode } from "./rustc"
 
 const help = `loha: reads like TypeScript, runs as a fast native program
@@ -18,7 +21,12 @@ const help = `loha: reads like TypeScript, runs as a fast native program
       -L <folder>              where to look for C libraries
   loha test <file>             run its tests, and try its promises with many inputs
   loha check <file> [--json]   look for errors only
-  loha explain <code>          explain an error, such as L0403`
+  loha fmt <files, folders>    give the code the one Loha style
+      --check                  only name the files that do not have it
+      -                        read the code from the input and print the result
+  loha explain <code>          explain an error, such as L0403
+  loha doctor                  check that this computer has what Loha needs
+  loha --version               show which Loha this is`
 
 function main(args: string[]): number | Promise<number> {
     const [command, ...rest] = args
@@ -33,6 +41,15 @@ function main(args: string[]): number | Promise<number> {
             return check(rest)
         case "explain":
             return explain(rest[0])
+        case "fmt":
+            return fmt(rest)
+        case "doctor":
+            return doctor(version)
+        case "--version":
+        case "-V":
+        case "version":
+            console.log(`loha ${version}`)
+            return 0
         case undefined:
         case "help":
         case "--help":
@@ -132,6 +149,63 @@ function check(args: string[]): number {
     if (args.includes("--json")) console.log(JSON.stringify(toJson(diagnostics), null, 2))
     else for (const d of diagnostics) console.error(`${formatDiagnostic(d, sources)}\n`)
     return diagnostics.length === 0 ? 0 : 1
+}
+
+async function fmt(args: string[]): Promise<number> {
+    const onlyCheck = args.includes("--check")
+    const paths = args.filter((a) => a !== "--check")
+    const wrong = paths.find((a) => a.startsWith("-") && a !== "-")
+    if (wrong !== undefined) return fail(`\`loha fmt\` has no option \`${wrong}\``)
+    if (paths.length === 0) return fail("write the files or folders to format, as in `loha fmt .`")
+    if (paths.includes("-")) {
+        if (args.length > 1) return fail("`-` reads the code from the input, so nothing else can go with it")
+        const result = styled(await Bun.stdin.text(), "input")
+        if (result === null) return 1
+        process.stdout.write(result)
+        return 0
+    }
+
+    const files = new Set<string>()
+    for (const path of paths) {
+        if (isFolder(path)) for (const file of filesIn(path)) files.add(file)
+        else if (canRead(path)) files.add(portable(path))
+        else return 1
+    }
+    let failed = false
+    for (const file of files) {
+        const source = readFileSync(file, "utf8")
+        const result = styled(source, file)
+        if (result === null) failed = true
+        if (result === null || result === source) continue
+        console.log(onlyCheck ? file : `formatted ${file}`)
+        if (onlyCheck) failed = true
+        else {
+            try {
+                writeFileSync(file, result)
+            } catch {
+                failed = true
+                fail(`cannot write \`${file}\``)
+            }
+        }
+    }
+    return failed ? 1 : 0
+}
+
+/** The code in the Loha style, or null after showing its mistakes. */
+function styled(source: string, file: string): string | null {
+    const result = format(source, file)
+    if (result.ok) return result.text
+    for (const d of result.diagnostics) console.error(`${formatDiagnostic(d, new Map([[file, source]]))}\n`)
+    return null
+}
+
+/** Every Loha file in a folder. Leaves out hidden folders and packages of other tools. */
+function filesIn(folder: string): string[] {
+    return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+        const path = portable(join(folder, entry.name))
+        if (entry.isDirectory()) return entry.name.startsWith(".") || entry.name === "node_modules" ? [] : filesIn(path)
+        return entry.isFile() && entry.name.endsWith(".loha") ? [path] : []
+    }).toSorted()
 }
 
 function explain(code: string | undefined): number {

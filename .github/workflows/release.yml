@@ -1,0 +1,68 @@
+# Builds the files that people download. A version tag such as v0.1.0 also makes
+# a draft release with them, which a person looks at and publishes.
+# Started by hand, it only builds and tests.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64 }
+          - { os: ubuntu-latest, name: linux-x64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64 }
+          - { os: macos-latest, name: macos-arm64 }
+          - { os: macos-15-intel, name: macos-x64 }
+    runs-on: ${{ matrix.os }}
+    # GitHub often has no free Mac. A release can go out without those files.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      PROGRAM: ${{ startsWith(matrix.os, 'windows') && 'loha.exe' || 'loha' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: The tag and package.json name the same version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
+      - run: mkdir -p dist/loha && bun build --compile src/cli/main.ts --outfile "dist/loha/$PROGRAM"
+      - name: Test the file itself, not the source
+        run: LOHA="$PWD/dist/loha/$PROGRAM" bun test tests/cli.test.ts
+      - run: cp README.md LICENSE-MIT LICENSE-APACHE dist/loha/
+      - name: Pack for Windows
+        if: startsWith(matrix.os, 'windows')
+        run: cd dist && 7z a "loha-${{ matrix.name }}.zip" loha
+      - name: Pack
+        if: ${{ !startsWith(matrix.os, 'windows') }}
+        run: tar -czf "dist/loha-${{ matrix.name }}.tar.gz" -C dist loha
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loha-${{ matrix.name }}
+          path: dist/loha-*
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: cd files && sha256sum loha-* > SHA256SUMS && cat SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "Loha ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

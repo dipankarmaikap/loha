@@ -1,0 +1,121 @@
+{
+  "name": "Loha",
+  "scopeName": "source.loha",
+  "patterns": [{ "include": "#code" }],
+  "repository": {
+    "code": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#strings" },
+        { "include": "#template" },
+        { "include": "#fields" },
+        { "include": "#declarations" },
+        { "include": "#words" },
+        { "include": "#numbers" },
+        { "include": "#types" },
+        { "include": "#calls" },
+        { "include": "#symbols" },
+        { "include": "#braces" }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.loha", "match": "//.*$" },
+        { "name": "comment.block.documentation.loha", "begin": "/\\*\\*(?!/)", "end": "\\*/" },
+        { "name": "comment.block.loha", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "escapes": {
+      "patterns": [
+        { "name": "constant.character.escape.loha", "match": "\\\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\\{[0-9a-fA-F]{1,6}\\}|[ntr0\\\\\"'`$])" },
+        { "name": "invalid.illegal.escape.loha", "match": "\\\\." }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.double.loha", "begin": "\"", "end": "\"|$", "patterns": [{ "include": "#escapes" }] },
+        { "name": "string.quoted.single.loha", "begin": "'", "end": "'|$", "patterns": [{ "include": "#escapes" }] }
+      ]
+    },
+    "template": {
+      "name": "string.template.loha",
+      "begin": "`",
+      "end": "`",
+      "patterns": [
+        { "include": "#escapes" },
+        {
+          "name": "meta.template.expression.loha",
+          "contentName": "meta.embedded.line.loha",
+          "begin": "\\$\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.definition.template-expression.begin.loha" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.template-expression.end.loha" } },
+          "patterns": [{ "include": "#code" }]
+        }
+      ]
+    },
+    "fields": {
+      "patterns": [
+        { "match": "(\\.)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()", "captures": { "1": { "name": "punctuation.accessor.loha" }, "2": { "name": "entity.name.function.loha" } } },
+        { "match": "(\\.)([A-Za-z_][A-Za-z0-9_]*)", "captures": { "1": { "name": "punctuation.accessor.loha" }, "2": { "name": "variable.other.property.loha" } } }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        { "match": "\\b(function)\\s+([A-Za-z_][A-Za-z0-9_]*)", "captures": { "1": { "name": "storage.type.function.loha" }, "2": { "name": "entity.name.function.loha" } } },
+        { "match": "\\b(type)\\s+([A-Za-z_][A-Za-z0-9_]*)", "captures": { "1": { "name": "storage.type.type.loha" }, "2": { "name": "entity.name.type.loha" } } },
+        { "match": "\\b(let|const)\\s+([A-Za-z_][A-Za-z0-9_]*)", "captures": { "1": { "name": "storage.type.loha" }, "2": { "name": "variable.other.readwrite.loha" } } },
+        { "match": "^\\s*(test)(?=\\s*\")", "captures": { "1": { "name": "keyword.other.test.loha" } } },
+        { "match": "\\b(from)(?=\\s*\")", "captures": { "1": { "name": "keyword.control.import.loha" } } }
+      ]
+    },
+    "words": {
+      "patterns": [
+        { "name": "keyword.control.loha", "match": "\\b(if|else|while|for|break|continue|return|switch|case|default|try|catch|throw)\\b(?!\\s*:(?!\\s*$))" },
+        { "name": "keyword.control.loha", "match": "\\bdefault(?=\\s*:)" },
+        { "name": "keyword.control.import.loha", "match": "\\b(import|export)\\b" },
+        { "name": "keyword.control.loha", "match": "(?<=\\w\\s)of(?=\\s+[^\\s:,;)=])" },
+        { "name": "keyword.other.loha", "match": "\\b(throws|requires|ensures)(?=\\s+[^\\s:,;)=])" },
+        { "name": "keyword.control.import.loha", "match": "(?<=\\w\\s)as(?=\\s+[A-Za-z_])" },
+        { "name": "storage.modifier.loha", "match": "\\b(mut|own)(?=\\s*[A-Za-z_({])" },
+        { "name": "storage.modifier.loha", "match": "\\b(extern|unsafe)\\b" },
+        { "name": "keyword.operator.new.loha", "match": "\\bnew\\b" },
+        { "name": "constant.language.loha", "match": "\\b(true|false|null)\\b" }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.hex.loha", "match": "\\b0[xX][0-9a-fA-F_]+\\b" },
+        { "name": "constant.numeric.binary.loha", "match": "\\b0[bB][01_]+\\b" },
+        { "name": "constant.numeric.decimal.loha", "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*)?([eE][+-]?[0-9]+)?\\b" }
+      ]
+    },
+    "types": {
+      "patterns": [
+        { "name": "support.type.primitive.loha", "match": "\\b(int|int8|int16|int32|int64|uint8|uint16|uint32|uint64|float|float32|float64|string|boolean|void)\\b(?!\\s*[:(])" },
+        { "name": "entity.name.type.loha", "match": "\\b[A-Z][A-Za-z0-9_]*\\b" }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        { "name": "entity.name.function.loha", "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()" },
+        { "name": "variable.other.readwrite.loha", "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b" }
+      ]
+    },
+    "symbols": {
+      "patterns": [
+        { "name": "storage.type.function.arrow.loha", "match": "=>" },
+        { "name": "keyword.operator.loha", "match": "===|!==|<<=|>>=|&&|\\|\\||<<|>>|[-+*/%&|^<>]=|[-+*/%&|^~!<>=]" },
+        { "name": "punctuation.separator.loha", "match": "[,;:]" }
+      ]
+    },
+    "braces": {
+      "comment": "Pairs, so that a brace inside `${ }` does not end it.",
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": { "0": { "name": "punctuation.definition.block.loha" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.block.loha" } },
+      "patterns": [{ "include": "#code" }]
+    }
+  }
+}

@@ -10,6 +10,7 @@ Read `docs/GUIDE.md` to write Loha, `SPEC.md` for the rules and `ROADMAP.md` for
 | --- | --- |
 | `src/syntax` | Lexer, parser, syntax tree. Also catches TypeScript that Loha leaves out |
 | `src/check` | `names.ts` finds declarations in all files, `checker.ts` checks types and builds the middle format, `ownership.ts` checks moves and borrows on it, `builtins.ts` lists what is built in |
+| `src/format` | `loha fmt`. Works on tokens, with notes from the parser about what each bracket means |
 | `src/ir` | The middle format. Knows nothing about syntax or Rust |
 | `src/backend/rust` | Writes Rust. `runtime.ts` is the Rust code put in front of every program |
 | `src/diagnostics` | Error codes, explanations and how errors look |

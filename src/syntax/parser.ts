@@ -3,9 +3,37 @@ import { join, type Span } from "../diagnostics/span"
 import type { BinaryOperator, Block, CaseNode, Expression, FunctionNode, ImportNode, Mode, Name, ParameterNode, Program, Statement, TypeNode, VariableNode } from "./ast"
 import type { Token } from "./token"
 
-export function parse(tokens: Token[]): { program: Program; diagnostics: Diagnostic[] } {
+export function parse(tokens: Token[]): { program: Program; diagnostics: Diagnostic[]; layout: Layout } {
     const parser = new Parser(tokens)
-    return { program: parser.program(), diagnostics: parser.diagnostics }
+    return { program: parser.program(), diagnostics: parser.diagnostics, layout: parser.layout }
+}
+
+/**
+ * What a token means, where the token alone does not say it. Only the formatter
+ * needs this. The parser knows it exactly, so nothing has to guess.
+ */
+export type Role =
+    /** `{` */
+    | "block" | "switch" | "fields"
+    /** `(`, `[` or `{` around values with commas between them. */
+    | "list"
+    /** A bracket that belongs to what is in front of it: `a[0]` and `int[]`. */
+    | "index"
+    /** `<` and `>` around types. */
+    | "typeOpen" | "typeClose"
+    /** `-`, `!` or `~` in front of a value. */
+    | "prefix"
+    /** A name with a meaning of its own here, such as `throws` or `mut`. */
+    | "word"
+    /** `requires` or `ensures`. */
+    | "promise"
+    /** A `;` that is not needed, and a `}` that lacks one. */
+    | "extra" | "unfinished"
+
+/** Both by the position where the token starts. */
+export interface Layout {
+    roles: Map<number, Role>
+    starts: Map<number, "statement" | "case" | "declaration" | "function">
 }
 
 /** Thrown to leave the current statement. The statement loops catch it and carry on. */
@@ -55,6 +83,7 @@ const limits = { inside: 100, inRow: 500, type: 20 }
 
 class Parser {
     readonly diagnostics: Diagnostic[] = []
+    readonly layout: Layout = { roles: new Map(), starts: new Map() }
     private at = 0
     private readonly depth = { inside: 0, type: 0 }
 
@@ -78,10 +107,13 @@ class Parser {
 
     private declaration(program: Program): void {
         const token = this.current
+        this.starts("declaration")
         if (this.is("import")) return void program.imports.push(this.import())
         const exported = this.take("export")
         if (this.is("function") || this.is("extern")) {
-            program.functions.push(this.function(exported))
+            const declared = this.function(exported)
+            if (declared.body !== null) this.layout.starts.set(token.span.start, "function")
+            program.functions.push(declared)
         } else if (this.is("const")) {
             program.constants.push({ ...this.variable(), exported })
         } else if (this.is("type")) {
@@ -96,6 +128,8 @@ class Parser {
         } else if (this.is("default") || (exported && (this.is("{") || this.is("*")))) {
             this.fail("L0206", "only declarations can be exported", this.current.span, "write `export` in front of the function, type or constant")
         } else if (!exported && this.word("test") && this.tokens[this.at + 1]?.kind === "string") {
+            this.layout.starts.set(token.span.start, "function")
+            this.role("word")
             this.next()
             const name = this.next().text
             const body = this.block()
@@ -109,16 +143,18 @@ class Parser {
     private import(): ImportNode {
         const start = this.next().span
         if (!this.is("{")) this.fail("L0206", "import each name", start, 'write `import { name } from "./file";`')
+        this.role("list")
         this.next()
         const names: ImportNode["names"] = []
         while (!this.is("}")) {
             const name = this.name("a name")
-            const as = this.word("as") ? (this.next(), this.name("a name")) : name
+            const as = this.word("as") ? (this.role("word"), this.next(), this.name("a name")) : name
             names.push({ name, as })
             if (!this.take(",")) break
         }
         this.expect("}")
         if (!this.word("from")) this.fail("L0110", `expected \`from\` but found ${describe(this.current)}`, this.current.span)
+        this.role("word")
         this.next()
         const file = this.current
         if (file.kind !== "string") this.fail("L0110", `expected a file in quotes but found ${describe(file)}`, file.span)
@@ -143,7 +179,11 @@ class Parser {
         const throws = this.throws()
         const requires: Expression[] = []
         const ensures: Expression[] = []
-        while (this.word("requires") || this.word("ensures")) (this.next().text === "requires" ? requires : ensures).push(this.expression())
+        while (this.word("requires") || this.word("ensures")) {
+            this.role("promise")
+            const list = this.next().text === "requires" ? requires : ensures
+            list.push(this.expression())
+        }
         const shared = { name, exported, parameters, result, throws, requires, ensures, library }
         if (outside) return { ...shared, body: null, span: join(start, this.semicolon()) }
         const body = this.block()
@@ -151,6 +191,7 @@ class Parser {
     }
 
     private parameters(): ParameterNode[] {
+        this.role("list")
         this.expect("(")
         const parameters: ParameterNode[] = []
         while (!this.is(")")) {
@@ -162,7 +203,7 @@ class Parser {
             if (!this.take(":")) {
                 this.fail("L0209", `parameter \`${name.text}\` needs a type`, name.span, `write \`${name.text}: int\`, or the type you need`)
             }
-            const mode: Mode = this.marker() ? (this.next().text as Mode) : "read"
+            const mode: Mode = this.marker() ? (this.role("word"), this.next().text as Mode) : "read"
             parameters.push({ name, mode, type: this.type() })
             if (this.is("=")) this.fail("L0206", "default values are not in Loha", this.current.span, "pass the value in each call")
             if (!this.take(",")) break
@@ -173,6 +214,7 @@ class Parser {
 
     private throws(): TypeNode | null {
         if (!this.word("throws")) return null
+        this.role("word")
         this.next()
         return this.type()
     }
@@ -202,6 +244,7 @@ class Parser {
         let type = this.basicType()
         for (let row = 1; this.is("["); row++) {
             if (row + this.depth.type > limits.type) this.tooDeep("types")
+            this.role("index")
             this.next()
             if (!this.is("]")) this.fail("L0110", "arrays have no fixed size in their type", this.current.span, "write `int[]`")
             type = { kind: "array", item: type, span: join(type.span, this.next().span) }
@@ -221,6 +264,7 @@ class Parser {
         }
         if (this.take("null")) return { kind: "null", span }
         if (this.take("{")) {
+            this.layout.roles.set(span.start, "fields")
             const fields: { name: Name; type: TypeNode }[] = []
             while (!this.is("}")) {
                 const name = this.fieldName()
@@ -255,10 +299,12 @@ class Parser {
     }
 
     private typeArguments(): TypeNode[] {
+        this.role("typeOpen")
         this.expect("<")
         const types = [this.type()]
         while (this.take(",")) types.push(this.type())
         const close = this.current
+        this.role("typeClose")
         // `Map<string, Map<string, int>>` ends with one `>>` token. Use half of it.
         if (this.is(">>")) this.tokens[this.at] = { ...close, text: ">", span: { ...close.span, start: close.span.start + 1, column: close.span.column + 1 } }
         else this.expect(">")
@@ -272,6 +318,7 @@ class Parser {
     }
 
     private statements(): Block {
+        this.role("block")
         const start = this.expect("{").span
         const statements: Statement[] = []
         while (!this.is("}") && this.current.kind !== "end") {
@@ -296,6 +343,7 @@ class Parser {
 
     private statement(): Statement {
         const token = this.current
+        this.starts("statement")
         if (token.kind === "keyword") {
             switch (token.text) {
                 case "let":
@@ -365,7 +413,7 @@ class Parser {
             const value = this.valueOrCatch()
             return { kind: "assign", target, operator: assignments[operator.text]!, value, span: join(target.span, this.semicolon(value)) }
         }
-        const end = this.semicolon(target)
+        const end = this.semicolon(target, false)
         if (target.kind !== "call" && target.kind !== "try" && target.kind !== "catch") {
             this.diagnostics.push(diagnostic("L0114", "this value is not used", target.span, "remove it, or store it in a variable"))
         }
@@ -419,6 +467,7 @@ class Parser {
         if (!(this.current.kind === "name" && this.current.text === "of")) {
             this.fail("L0110", `expected \`of\` but found ${describe(this.current)}`, this.current.span)
         }
+        this.role("word")
         this.next()
         if (word.text !== "const") {
             this.diagnostics.push(diagnostic("L0409", "a loop variable cannot change", word.span, `write \`const ${name.text}\``))
@@ -432,14 +481,17 @@ class Parser {
     private switch(): Statement {
         const start = this.next().span
         const value = this.condition()
+        this.role("switch")
         this.expect("{")
         const cases: CaseNode[] = []
         while (!this.is("}")) {
             const first = this.current.span
             const tests: Expression[] = []
+            this.starts("case")
             if (this.take("default")) this.expect(":")
             else {
                 do {
+                    this.starts("case")
                     this.expect("case")
                     tests.push(this.expression())
                     this.expect(":")
@@ -524,12 +576,14 @@ class Parser {
     private unary(): Expression {
         const token = this.current
         if (token.kind === "symbol" && (token.text === "-" || token.text === "!" || token.text === "~")) {
+            this.role("prefix")
             this.next()
             const value = this.nested("inside", () => this.unary())
             return { kind: "unary", operator: token.text, value, span: join(token.span, value.span) }
         }
         // `own[0]` reads an item of a variable named `own`.
         if (this.marker() && this.tokens[this.at + 1]!.text !== "[") {
+            this.role("word")
             this.next()
             const value = this.postfix()
             return { kind: "mark", mode: token.text as "mut" | "own", value, span: join(token.span, value.span) }
@@ -548,6 +602,7 @@ class Parser {
         for (let row = 1; ; row++) {
             if (row > limits.inRow) this.tooDeep("calls and positions")
             if (this.is("(")) {
+                this.role("list")
                 this.next()
                 const list: Expression[] = []
                 while (!this.is(")")) {
@@ -565,6 +620,7 @@ class Parser {
                 const name = this.fieldName()
                 value = { kind: "member", object: value, name, span: join(value.span, name.span) }
             } else if (this.is("[")) {
+                this.role("index")
                 this.next()
                 const index = this.expression()
                 value = { kind: "index", list: value, index, span: join(value.span, this.expect("]").span) }
@@ -602,6 +658,7 @@ class Parser {
         }
         if (this.take("null")) return { kind: "null", span }
         if (this.take("[")) {
+            this.layout.roles.set(span.start, "list")
             const items: Expression[] = []
             while (!this.is("]")) {
                 if (this.is("...")) this.fail("L0206", "`...` is not in Loha", this.current.span, "add the items one at a time with `push`")
@@ -615,6 +672,7 @@ class Parser {
             if (!this.word("Map")) this.fail("L0206", "`new` is only for `new Map()`", span, "write the object directly, as in `{ name: \"Sam\" }`")
             this.next()
             const types = this.is("<") ? this.typeArguments() : []
+            this.role("list")
             this.expect("(")
             if (!this.is(")")) this.fail("L0206", "a new `Map` starts empty", this.current.span, "add the values with `set`")
             return { kind: "newMap", types, span: join(span, this.next().span) }
@@ -648,6 +706,7 @@ class Parser {
     }
 
     private object(start: Span): Expression {
+        this.layout.roles.set(start.start, "list")
         const fields: { name: Name; value: Expression }[] = []
         while (!this.is("}")) {
             if (this.is("...")) this.fail("L0206", "`...` is not in Loha", this.current.span, "write each field, or use `.clone()` and change the copy")
@@ -687,6 +746,14 @@ class Parser {
     }
 
     // Helpers
+
+    private role(role: Role): void {
+        this.layout.roles.set(this.current.span.start, role)
+    }
+
+    private starts(what: "statement" | "case" | "declaration"): void {
+        this.layout.starts.set(this.current.span.start, what)
+    }
 
     /** Reads something that can contain more of itself, up to a limit. */
     private nested<T>(what: "inside" | "type", read: () => T): T {
@@ -756,9 +823,14 @@ class Parser {
     }
 
     /** The semicolon after `catch (error) { ... }` is optional, as it is after other blocks. */
-    private semicolon(value: Expression | null = null): Span {
+    private semicolon(value: Expression | null = null, usual = true): Span {
+        const block = value?.kind === "catch" && "body" in value.other
+        if (block && !usual && this.is(";")) this.role("extra")
         if (this.is(";")) return this.next().span
-        if (value?.kind === "catch" && "body" in value.other) return value.span
+        if (block) {
+            if (usual) this.layout.roles.set(this.tokens[this.at - 1]!.span.start, "unfinished")
+            return value.span
+        }
         this.checkStep()
         const last = this.tokens[this.at - 1]!.span
         const token = this.current

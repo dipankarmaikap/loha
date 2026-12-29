@@ -87,8 +87,8 @@ type User = { name: string; age: int };
 
 function main(): void {
   let a: User = { name: "Sam", age: 30 };
-  let b = a;          // b owns the object now
-  print(a.name);      // error: a was moved to b
+  let b = a;     // b owns the object now
+  print(a.name); // error: a was moved to b
 }
 ```
 
@@ -100,9 +100,9 @@ Only assigning a whole variable moves it. Reading a field or an array item borro
 type User = { name: string };
 
 function show(users: User[]): void {
-  const first = users[0];       // borrows: users still owns it
+  const first = users[0]; // borrows: users still owns it
   print(first.name);
-  let copy = users[0].clone();  // a second, separate object
+  let copy = users[0].clone(); // a second, separate object
 }
 ```
 
@@ -155,8 +155,10 @@ type Shape =
 
 function area(shape: Shape): float {
   switch (shape.kind) {
-    case "circle": return 3.14159 * shape.radius * shape.radius;
-    case "square": return shape.size * shape.size;
+    case "circle":
+      return 3.14159 * shape.radius * shape.radius;
+    case "square":
+      return shape.size * shape.size;
   }
 }
 ```
@@ -256,6 +258,17 @@ test "25 rows fit on one page" {
 - **Promises.** `requires` says what the function accepts and `ensures` says what it guarantees. `loha test` tries many generated inputs, including the extremes, and reports the smallest one it finds that breaks the promise. `loha run` and `--checked` builds also check promises. A plain release build does not. Functions that reach files, the network or C are not called with generated inputs.
 
 A person reviews the short promise, and an AI agent can write the body. This is strong evidence, not a mathematical proof. Full proof can be added later using the same `requires` and `ensures` lines.
+
+## One code format
+
+`loha fmt` gives code the one Loha style, and has no settings. `loha fmt --check` only names the files that differ.
+
+- Two spaces, double quotes, one statement on a line, and blocks that are always opened up.
+- One empty line around functions, and never more than one anywhere.
+- Line breaks inside a statement stay where the author put them. A list that starts on a new line ends with a separator and closes on its own line.
+- `//` comments on lines that follow each other stand in one column.
+- Backtick texts stay exactly as they are, also inside `${ }`.
+- It never changes what a program does. Code with a syntax error is not touched.
 
 ## What each language contributes
 

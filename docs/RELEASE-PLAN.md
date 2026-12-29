@@ -1,6 +1,6 @@
 # Release plan: from this repository to something anyone can install
 
-**Status:** not started. Start after the bugs found through `docs/TESTING-PLAN.md` are fixed.
+**Status:** started on December 29, 2026. License, version, `--version`, `doctor`, `fmt` and the VS Code colors are done. Next: run the workflow that builds the files, then the install commands.
 
 **Finished means:** someone who has never spoken to us installs the language on a clean computer, follows the guide and builds a small program without help.
 
@@ -9,8 +9,8 @@
 | Decision | Suggestion | Why |
 | --- | --- | --- |
 | Name | **Loha**, decided on December 29, 2026 | See below |
-| Version | **0.1.0** | 0.0.1 sounds like it does not work yet. 1.0 promises that programs keep working after updates, which is too early |
-| License | MIT and Apache 2.0 together, as Rust does | There is none now, so nobody else may legally use the code, although it is public |
+| Version | **0.1.0**, decided on December 29, 2026 | 0.0.1 sounds like it does not work yet. 1.0 promises that programs keep working after updates, which is too early |
+| License | **MIT and Apache 2.0** together, decided on December 29, 2026 | As Rust does. Without one, nobody else could legally use the code |
 | Is it called a preview? | Yes, in the first lines of the README | Honest, and leaves room to change the syntax |
 
 "Version 1" in `SPEC.md` is the plan for the language. The release number is separate. 1.0.0 follows when people other than us have built real programs and the syntax has been stable for a while.
@@ -41,10 +41,11 @@ A test on Windows showed that `bun build --compile` makes one file that runs pro
 | The file is about 160 MB, because Bun is inside | Offer it compressed. Acceptable for a preview |
 | Users still need Rust, and Rust needs a linker | **The hardest part of installing.** On Windows that is a large download from Microsoft |
 
-- [ ] A GitHub workflow that builds files for Windows, Linux (x64 and ARM) and macOS (Intel and ARM) when a version tag is pushed, runs the tests with each file, and adds checksums.
+- [ ] A GitHub workflow that builds files for Windows, Linux (x64 and ARM) and macOS (Intel and ARM) when a version tag is pushed, runs the command-line tests with each file, and adds checksums. Written in `.github/workflows/release.yml`, but it has not run on GitHub yet. It makes a draft, so a person still publishes it.
+- [ ] The file has Bun inside. Add the license texts that Bun and its parts ask for.
 - [ ] An install command for each system that downloads the right file, checks it and adds it to the path. Also a page with the steps by hand, for people who do not want to run a script.
-- [ ] A `doctor` command that checks for Rust and the linker, and says exactly what to install.
-- [ ] `--version` and `--help`. `--version` gives an error today.
+- [x] A `doctor` command that checks for Rust and the linker, and says exactly what to install. The advice for a missing linker has not been tried on a computer without one yet.
+- [x] `--version` and `--help`.
 - [ ] Decide on the oldest Rust version that works, test with it, and give a clear error for older ones.
 - [ ] How to update and how to remove it.
 - [ ] Windows and macOS warn about programs that are not signed. Signing costs money, so for the preview explain the warning instead.
@@ -55,15 +56,16 @@ Later: Homebrew, winget, npm. Also later: bringing Rust along, so that users ins
 
 People judge a language by its first minutes in an editor.
 
-- [ ] **Before the release:** a VS Code extension with colors for the code, comments and brackets. The syntax is close to TypeScript, so its rules are a good start.
+- [x] **Before the release:** a VS Code extension with colors for the code, comments and brackets. It is in `editors/vscode`.
+- [ ] Put it in the VS Code store. This needs a publisher account.
 - [ ] **Soon after:** errors while typing. `check --json` already gives everything that is needed.
 - [ ] **Later:** completion, going to a definition, and renaming, through a language server.
 - [ ] Colors on GitHub need many public projects first. Until then, mark code blocks as `ts`, as the guide does.
 
 ## 3. Formatting and lint
 
-- [ ] **Before the release:** a `fmt` command with one style and no settings, as in Go. The guide already uses the style: two spaces, double quotes, semicolons. The parser drops comments today, so it has to learn to keep them.
-  - Check: formatting twice changes nothing, and a formatted program produces the same Rust, apart from line numbers.
+- [x] **Before the release:** a `fmt` command with one style and no settings, as in Go. See `docs/decisions/0011-one-code-format.md`.
+  - Checked in `tests/format.test.ts`: formatting twice changes nothing, and a formatted program produces the same Rust, apart from line numbers.
 - [ ] **No separate lint tool.** What is certainly wrong is already an error. Later, `check` can warn about unused variables, unused imports and code that is never reached.
 - [ ] For our own TypeScript code: choose one formatter and check it on GitHub.
 
@@ -82,7 +84,7 @@ A website can wait until the README is not enough.
 ## 5. Before pressing the button
 
 - [ ] No known bug that gives a wrong result or shows a Rust error.
-- [ ] All tests pass on all three systems, and a long fuzz run finds nothing.
+- [ ] All tests pass on all three systems, and a long fuzz run finds nothing. Commit `69f963d` passed on all three. GitHub often has no free Mac, so macOS does not decide the result there. Look at it by hand before a release.
 - [ ] On a **clean** Windows, Linux and macOS: install, write a program, build it, run it, remove everything. Virtual machines are fine.
 - [ ] Two people who did not work on it do the same with only the README. Write down every place where they stop.
 - [ ] The files on the release page are the ones that were tested.
@@ -90,8 +92,8 @@ A website can wait until the README is not enough.
 ## Order
 
 1. Fix the bugs from the testing plan.
-2. Decide on license and version. (The name is done.)
-3. `--version`, `doctor`, `fmt`, and colors in VS Code.
+2. ~~Decide on license and version.~~ Done.
+3. ~~`--version`, `doctor`, `fmt`, and colors in VS Code.~~ Done.
 4. The workflow that builds the files, and the install commands.
 5. README and the other documents.
 6. The checks above, then release 0.1.0 as a preview.

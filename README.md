@@ -28,7 +28,13 @@ bun run loha run examples/hello.loha
 bun run loha build examples/primes.loha --release -o primes
 bun run loha check examples/hello.loha --json
 bun run loha test examples/programs/json.loha
+bun run loha fmt examples
 bun run loha explain L0404
+bun run loha doctor
 ```
 
 `loha run` stops with an error when a whole number grows too big. `loha build --release` is faster and wraps around instead; add `--checked` to keep the checks.
+
+## License
+
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), whichever you prefer. Unless you say otherwise, anything you contribute is offered under both.

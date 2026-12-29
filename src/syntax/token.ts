@@ -22,6 +22,12 @@ export interface Token {
     span: Span
 }
 
+export interface Comment {
+    /** With its `//` or `/*`. */
+    text: string
+    span: Span
+}
+
 /** Words that can never be names. Some exist only to give a helpful error. */
 export const keywords = new Set([
     "let", "const", "function", "return", "if", "else", "while", "for", "in", "break", "continue",

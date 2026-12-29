@@ -18,16 +18,18 @@ Save this as `hello.loha`. A program starts in `main`, which takes nothing and r
 | `loha check hello.loha` | Only looks for mistakes. `--json` gives the result to a tool |
 | `loha test hello.loha` | Runs the tests and tries the promises |
 | `loha build hello.loha --release -o hello` | Makes a fast program. `--checked` keeps the checks for numbers that grow too big |
+| `loha fmt .` | Gives all files in the folder the one Loha style. `--check` only names the files that differ |
+| `loha doctor` | Checks that Rust and its linker are installed, and says what to do if not |
 | `loha explain L0301` | Explains an error, with a wrong and a right example |
 
 ## Values
 
 ```ts
-const limit = 100;                // top-level constants are known while compiling
+const limit = 100; // top-level constants are known while compiling
 
 function main(): void {
-  const name = "Sam";             // never changes
-  let count = 0;                  // can change
+  const name = "Sam"; // never changes
+  let count = 0;      // can change
   count += 1;
   const price = 9.5;              // float
   const total = price * 2;        // a plain number adapts: 19
@@ -76,7 +78,7 @@ Parameters and results always have types. Functions cannot be inside other funct
 type User = { name: string; age: int };
 
 function byAge(a: User, b: User): int {
-  return a.age - b.age;           // negative: a goes first
+  return a.age - b.age; // negative: a goes first
 }
 
 function apply(n: int, change: (n: int) => int): int {
@@ -90,8 +92,8 @@ function double(n: int): int {
 function main(): void {
   let users: User[] = [{ name: "Ann", age: 40 }, { name: "Bo", age: 30 }];
   sort(mut users, byAge);
-  print(users[0].name);           // Bo
-  print(apply(4, double));        // 8
+  print(users[0].name);    // Bo
+  print(apply(4, double)); // 8
 }
 ```
 
@@ -136,7 +138,7 @@ Five rules cover almost everything:
 function main(): void {
   const a = [1, 2];
   const b = a;
-  print(a.length);                // write `const b = a.clone();` above
+  print(a.length); // write `const b = a.clone();` above
 }
 ```
 
@@ -148,7 +150,7 @@ function main(): void {
   let lists = [[1], [2]];
   const first = lists[0];
   lists.push([3]);
-  print(first.length);            // read `lists[0]` again, or make `first` a `.clone()`
+  print(first.length); // read `lists[0]` again, or make `first` a `.clone()`
 }
 ```
 
@@ -157,9 +159,11 @@ function main(): void {
 ```ts
 // error: L0302
 type User = { name: string };
+
 function first(users: User[]): User {
-  return users[0];                // write `users[0].clone()`
+  return users[0]; // write `users[0].clone()`
 }
+
 function main(): void {
   print(first([{ name: "Ann" }]).name);
 }
@@ -179,7 +183,7 @@ type Item = { value: int; next: Item | null };
 
 function sum(list: Item | null): int {
   let total = 0;
-  let at = list;                  // looks at one item after another
+  let at = list; // looks at one item after another
   while (at !== null) {
     total += at.value;
     at = at.next;
@@ -190,7 +194,7 @@ function sum(list: Item | null): int {
 function main(): void {
   let list: Item | null = null;
   for (const i of range(0, 3)) {
-    list = { value: i, next: list };  // the old list moves into the new item
+    list = { value: i, next: list }; // the old list moves into the new item
   }
   print(sum(list));
 }
@@ -238,7 +242,7 @@ A `switch` on a union must cover every case or have a `default`. On numbers and 
 type TooBig = { kind: "too big"; most: int };
 
 function readPort(text: string): int throws ParseError | TooBig {
-  const port = try parseInt(text);        // `try` passes the error on
+  const port = try parseInt(text); // `try` passes the error on
   if (port > 65535) {
     throw { kind: "too big", most: 65535 };
   }
@@ -257,7 +261,7 @@ function main(): void {
       case "too big":
         print(`at most ${error.most}`);
     }
-    return;                               // must leave, because `other` has no value
+    return; // must leave, because `other` has no value
   };
   print(other);
 }
@@ -272,25 +276,25 @@ Some mistakes stop the program with a message instead: a position outside a list
 ```ts
 function main(): void {
   let list = [3, 1, 2];
-  list.push(4);                     // at the end
-  list.insert(0, 9);                // at a position
-  const gone = list.remove(0);      // gives the item back
-  const last = list.pop();          // `int | null`
+  list.push(4);                // at the end
+  list.insert(0, 9);           // at a position
+  const gone = list.remove(0); // gives the item back
+  const last = list.pop();     // `int | null`
   if (last !== null) {
     print(last + gone);
   }
   list[0] = 5;
-  sort(mut list);                   // numbers and text
+  sort(mut list); // numbers and text
   swap(mut list, 0, 1);
   list.reverse();
-  const part = list.slice(0, 2);    // a copy; the end can be left out
+  const part = list.slice(0, 2); // a copy; the end can be left out
   print(part.length);
   print(list.includes(5));
-  list.append([7, 8]);              // moves all items over
+  list.append([7, 8]); // moves all items over
   list.clear();
   const grid = filled(3, filled(3, 0));
   print(grid[2][2]);
-  const empty: string[] = [];       // an empty list needs a type
+  const empty: string[] = []; // an empty list needs a type
   print(empty.length);
 }
 ```
@@ -305,7 +309,7 @@ type User = { name: string };
 function main(): void {
   let ages = new Map<string, int>();
   ages.set("Ann", 40);
-  const age = ages.get("Ann");      // `int | null`
+  const age = ages.get("Ann"); // `int | null`
   if (age !== null) {
     print(age);
   }
@@ -341,12 +345,12 @@ function main(): void {
     }
   }
   print(commas);
-  print(text.slice(0, 1));          // `print(text[0])` would show 97
+  print(text.slice(0, 1)); // `print(text[0])` would show 97
   print(text.split(",").length);
   let out = "";
-  out += text.toUpperCase();        // adding to the end is fast
+  out += text.toUpperCase(); // adding to the end is fast
   print(out);
-  const place = text.indexOf(";");  // `int | null`
+  const place = text.indexOf(";"); // `int | null`
   if (place !== null) {
     print(place);
   }
@@ -360,6 +364,7 @@ Also: `includes`, `startsWith`, `endsWith`, `trim`, `toLowerCase`, `replaceAll(o
 ```ts file=shapes.loha
 export type Box = { side: int };
 export const sides = 4;
+
 export function area(box: Box): int {
   return box.side * box.side;
 }
@@ -411,14 +416,14 @@ type Visitor = { connection: Connection; name: string };
 function serve(server: Server): void throws NetworkError {
   let visitors = new Map<int, Visitor>();
   let next = 1;
-  try watchServer(server, 0);                 // 0 stands for the server
+  try watchServer(server, 0); // 0 stands for the server
   while (true) {
-    const id = waitReady(1000);               // null after a second without news
+    const id = waitReady(1000); // null after a second without news
     if (id === null) {
       continue;
     }
     if (id === 0) {
-      const connection = try accept(server);  // does not wait now
+      const connection = try accept(server); // does not wait now
       try setTimeLimit(connection, 2000);
       try watch(connection, next);
       visitors.set(next, { connection, name: `visitor ${next}` });
@@ -428,7 +433,7 @@ function serve(server: Server): void throws NetworkError {
     let visitor = visitors.take(id);
     if (visitor !== null) {
       const bytes = try receive(visitor.connection, 4096);
-      if (bytes.length > 0) {                 // 0 means that they left
+      if (bytes.length > 0) { // 0 means that they left
         try sendBytes(visitor.connection, bytes);
         visitors.set(id, own visitor);
       }

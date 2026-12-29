@@ -1,0 +1,22 @@
+{
+  "name": "loha",
+  "displayName": "Loha",
+  "description": "Colors, comments and brackets for the Loha programming language.",
+  "version": "0.1.0",
+  "publisher": "dipankarmaikap",
+  "license": "MIT OR Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/dipankarmaikap/loha.git", "directory": "editors/vscode" },
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      { "id": "loha", "aliases": ["Loha"], "extensions": [".loha"], "configuration": "./language-configuration.json" }
+    ],
+    "grammars": [
+      { "language": "loha", "scopeName": "source.loha", "path": "./syntaxes/loha.tmLanguage.json" }
+    ],
+    "configurationDefaults": {
+      "[loha]": { "editor.tabSize": 2, "editor.insertSpaces": true }
+    }
+  }
+}
