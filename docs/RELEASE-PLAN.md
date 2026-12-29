@@ -42,7 +42,7 @@ A test on Windows showed that `bun build --compile` makes one file that runs pro
 | Users still need Rust, and Rust needs a linker | **The hardest part of installing.** On Windows that is a large download from Microsoft |
 
 - [ ] A GitHub workflow that builds files for Windows, Linux (x64 and ARM) and macOS (Intel and ARM) when a version tag is pushed, runs the command-line tests with each file, and adds checksums. In `.github/workflows/release.yml`. All five files were built and tested on December 29, 2026. The part that makes a draft release has not run yet, because it needs a tag.
-- [ ] The file has Bun inside. Add the license texts that Bun and its parts ask for.
+- [x] The file has Bun inside, so `LICENSE-BUN.md` goes with it.
 - [ ] An install command for each system that downloads the right file, checks it and adds it to the path: `install.ps1` and `install.sh`. The steps by hand are in the README. Downloading can only be tried after the first release.
 - [x] A `doctor` command that checks for Rust and the linker, and says exactly what to install. The advice for a missing linker has not been tried on a computer without one yet.
 - [x] `--version` and `--help`.

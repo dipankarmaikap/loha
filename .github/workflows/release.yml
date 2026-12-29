@@ -39,6 +39,8 @@ jobs:
       - name: Test the file itself, not the source
         run: LOHA="$PWD/dist/loha/$PROGRAM" bun test tests/cli.test.ts
       - run: cp README.md LICENSE-MIT LICENSE-APACHE dist/loha/
+      - name: Add the licenses of Bun, which is inside the file
+        run: curl -fsSL --retry 3 "https://raw.githubusercontent.com/oven-sh/bun/bun-v$(bun --version)/LICENSE.md" -o dist/loha/LICENSE-BUN.md
       - name: Pack for Windows
         if: startsWith(matrix.os, 'windows')
         run: cd dist && 7z a "loha-${{ matrix.name }}.zip" loha
@@ -87,6 +89,10 @@ jobs:
           path: files
           merge-multiple: true
       - run: cd files && sha256sum loha-* > SHA256SUMS && cat SHA256SUMS
-      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "Loha ${GITHUB_REF_NAME#v}" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "Loha ${GITHUB_REF_NAME#v}" --notes "$NOTES"
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            A preview. The language can still change.
+
+            The README says how to install it. Afterwards, `loha doctor` checks whether this computer has what Loha needs, and the guide teaches the language.

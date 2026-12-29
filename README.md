@@ -20,7 +20,7 @@ Loha is at an early stage, but everything in version 1 works: objects with one o
 
 ## Install
 
-These commands work once the first preview is on the [releases page](https://github.com/dipankarmaikap/loha/releases).
+Loha is a preview, so the language can still change. All versions are on the [releases page](https://github.com/dipankarmaikap/loha/releases).
 
 Windows, in PowerShell:
 
@@ -60,4 +60,4 @@ bun run loha doctor
 
 ## License
 
-[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), whichever you prefer. Unless you say otherwise, anything you contribute is offered under both.
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), whichever you prefer. The files on the releases page contain Bun, whose licenses are in `LICENSE-BUN.md` next to the program. Unless you say otherwise, anything you contribute is offered under both.
