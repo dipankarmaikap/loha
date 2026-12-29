@@ -1,6 +1,6 @@
 # Release plan: from this repository to something anyone can install
 
-**Status:** started on December 29, 2026. License, version, `--version`, `doctor`, `fmt` and the VS Code colors are done. Next: run the workflow that builds the files, then the install commands.
+**Status:** started on December 29, 2026. License, version, `--version`, `doctor`, `fmt` and the VS Code colors are done. The files are built on GitHub. Next: a first preview, to try the install commands on another computer.
 
 **Finished means:** someone who has never spoken to us installs the language on a clean computer, follows the guide and builds a small program without help.
 
@@ -41,13 +41,13 @@ A test on Windows showed that `bun build --compile` makes one file that runs pro
 | The file is about 160 MB, because Bun is inside | Offer it compressed. Acceptable for a preview |
 | Users still need Rust, and Rust needs a linker | **The hardest part of installing.** On Windows that is a large download from Microsoft |
 
-- [ ] A GitHub workflow that builds files for Windows, Linux (x64 and ARM) and macOS (Intel and ARM) when a version tag is pushed, runs the command-line tests with each file, and adds checksums. Written in `.github/workflows/release.yml`, but it has not run on GitHub yet. It makes a draft, so a person still publishes it.
+- [ ] A GitHub workflow that builds files for Windows, Linux (x64 and ARM) and macOS (Intel and ARM) when a version tag is pushed, runs the command-line tests with each file, and adds checksums. In `.github/workflows/release.yml`. All five files were built and tested on December 29, 2026. The part that makes a draft release has not run yet, because it needs a tag.
 - [ ] The file has Bun inside. Add the license texts that Bun and its parts ask for.
-- [ ] An install command for each system that downloads the right file, checks it and adds it to the path. Also a page with the steps by hand, for people who do not want to run a script.
+- [ ] An install command for each system that downloads the right file, checks it and adds it to the path: `install.ps1` and `install.sh`. The steps by hand are in the README. Downloading can only be tried after the first release.
 - [x] A `doctor` command that checks for Rust and the linker, and says exactly what to install. The advice for a missing linker has not been tried on a computer without one yet.
 - [x] `--version` and `--help`.
 - [ ] Decide on the oldest Rust version that works, test with it, and give a clear error for older ones.
-- [ ] How to update and how to remove it.
+- [x] How to update and how to remove it.
 - [ ] Windows and macOS warn about programs that are not signed. Signing costs money, so for the preview explain the warning instead.
 
 Later: Homebrew, winget, npm. Also later: bringing Rust along, so that users install nothing else.

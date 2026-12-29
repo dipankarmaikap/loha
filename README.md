@@ -18,7 +18,30 @@ Loha is at an early stage, but everything in version 1 works: objects with one o
 - [examples/programs](examples/programs) has five real programs, including a JSON parser and a web server.
 - [SPEC.md](SPEC.md) describes the rules, and [ROADMAP.md](ROADMAP.md) what was built. [NEXT.md](NEXT.md) lists known gaps and next steps.
 
-## Try it
+## Install
+
+These commands work once the first preview is on the [releases page](https://github.com/dipankarmaikap/loha/releases).
+
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/dipankarmaikap/loha/master/install.ps1 | iex
+```
+
+Linux and macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dipankarmaikap/loha/master/install.sh | sh
+```
+
+Then open a new terminal and run `loha doctor`. Loha needs [Rust](https://rustup.rs) and a linker, and `doctor` says what is missing.
+
+- **By hand:** download the file for your system, unpack it, and add the folder to your path.
+- **Update:** run the install command again.
+- **Remove:** delete `%LOCALAPPDATA%\Programs\loha` on Windows or `~/.loha` elsewhere, and take that folder out of your path.
+- The programs are not signed yet, so Windows or macOS may warn about a file that you downloaded with a browser.
+
+## Work on Loha itself
 
 You need [Bun](https://bun.sh) and [Rust](https://rustup.rs).
 

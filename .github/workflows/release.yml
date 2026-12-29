@@ -45,6 +45,30 @@ jobs:
       - name: Pack
         if: ${{ !startsWith(matrix.os, 'windows') }}
         run: tar -czf "dist/loha-${{ matrix.name }}.tar.gz" -C dist loha
+      - run: cd dist && (sha256sum loha-* 2>/dev/null || shasum -a 256 loha-*) > SHA256SUMS
+      # As a user does it, and then in a new terminal.
+      - name: Install on Windows
+        if: startsWith(matrix.os, 'windows')
+        shell: powershell
+        run: |
+          $before = [Environment]::GetEnvironmentVariable("Path", "User")
+          $env:LOHA_FROM = "$pwd\dist"
+          Get-Content -Raw install.ps1 | iex
+          Get-Content -Raw install.ps1 | iex
+          $after = [Environment]::GetEnvironmentVariable("Path", "User")
+          if ($after -ne "$($before.TrimEnd(';'));$env:LOCALAPPDATA\Programs\loha".TrimStart(";")) { throw "wrong path: $after" }
+          $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";$env:USERPROFILE\.cargo\bin;" + $after
+          Set-Location $env:TEMP
+          loha doctor
+          if ($LASTEXITCODE -ne 0) { throw "loha doctor failed" }
+      - name: Install
+        if: ${{ !startsWith(matrix.os, 'windows') }}
+        run: |
+          export SHELL=/bin/sh LOHA_FROM="$PWD/dist"
+          sh < install.sh
+          sh < install.sh
+          test "$(grep -c '.loha/bin' ~/.profile)" = 1
+          cd / && sh -c '. ~/.profile && command -v loha && loha doctor'
       - uses: actions/upload-artifact@v4
         with:
           name: loha-${{ matrix.name }}
