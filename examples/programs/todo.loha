@@ -1,0 +1,119 @@
+// A to-do list on the command line, kept in a text file.
+//
+//   loha run todo.loha add "buy milk"
+//   loha run todo.loha list
+//   loha run todo.loha done 1
+
+type Task = { done: boolean; text: string };
+type BadLine = { kind: "bad line"; line: int };
+
+const file = "todo.txt";
+
+function parseTasks(text: string): Task[] throws BadLine {
+  let tasks: Task[] = [];
+  let line = 0;
+  for (const part of text.split("\n")) {
+    line += 1;
+    if (part.length === 0) {
+      continue;
+    }
+    if (part.startsWith("[x] ")) {
+      tasks.push({ done: true, text: part.slice(4) });
+    } else if (part.startsWith("[ ] ")) {
+      tasks.push({ done: false, text: part.slice(4) });
+    } else {
+      throw { kind: "bad line", line };
+    }
+  }
+  return tasks;
+}
+
+function formatTasks(tasks: Task[]): string {
+  let text = "";
+  for (const task of tasks) {
+    let mark = " ";
+    if (task.done) {
+      mark = "x";
+    }
+    text += `[${mark}] ${task.text}\n`;
+  }
+  return text;
+}
+
+function load(): Task[] throws FileError | BadLine {
+  if (!isFile(file)) {
+    return [];
+  }
+  return try parseTasks(try readFile(file));
+}
+
+function show(tasks: Task[]): void {
+  if (tasks.length === 0) {
+    print("Nothing to do.");
+  }
+  for (const i of range(0, tasks.length)) {
+    let mark = " ";
+    if (tasks[i].done) {
+      mark = "x";
+    }
+    print(`${i + 1}. [${mark}] ${tasks[i].text}`);
+  }
+}
+
+/** Marks a task as done. Returns false when there is no such task. */
+function finish(tasks: mut Task[], number: int): boolean {
+  if (number < 1 || number > tasks.length) {
+    return false;
+  }
+  tasks[number - 1].done = true;
+  return true;
+}
+
+function run(words: string[]): int throws FileError | BadLine {
+  let tasks = try load();
+  if (words.length === 0 || words[0] === "list") {
+    show(tasks);
+    return 0;
+  }
+  if (words.length === 2 && words[0] === "add") {
+    tasks.push({ done: false, text: words[1].replaceAll("\n", " ") });
+  } else if (words.length === 2 && words[0] === "done") {
+    const number = parseInt(words[1]) catch 0;
+    if (!finish(mut tasks, number)) {
+      printError(`there is no task ${words[1]}`);
+      return 1;
+    }
+  } else {
+    printError("use: todo [list | add <text> | done <number>]");
+    return 2;
+  }
+  try writeFile(file, formatTasks(tasks));
+  show(tasks);
+  return 0;
+}
+
+function main(): void {
+  const code = run(programArguments()) catch (error) {
+    switch (error.kind) {
+      case "file":
+        printError(`${error.path}: ${error.message}`);
+        break;
+      case "bad line":
+        printError(`${file}: line ${error.line} is not a task`);
+    }
+    exit(1);
+    return;
+  };
+  exit(code);
+}
+
+test "tasks survive being saved" {
+  const tasks: Task[] = [{ done: true, text: "a" }, { done: false, text: "b [x]" }];
+  const again = parseTasks(formatTasks(tasks)) catch (error) {
+    assert(false);
+    return;
+  };
+  assert(again.length === 2);
+  assert(again[0].done && !again[1].done);
+  assert(again[1].text === "b [x]");
+}

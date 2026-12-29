@@ -1,0 +1,37 @@
+function make(size: int, seed: float): float[][] {
+  let rows: float[][] = [];
+  for (const i of range(0, size)) {
+    let row: float[] = [];
+    for (const j of range(0, size)) {
+      row.push(seed * float(i - j) * float(i + j) / float(size));
+    }
+    rows.push(own row);
+  }
+  return rows;
+}
+
+function multiply(a: float[][], b: float[][]): float[][] {
+  const size = a.length;
+  let out = filled(size, filled(size, 0.0));
+  for (const i of range(0, size)) {
+    for (const k of range(0, size)) {
+      const x = a[i][k];
+      for (const j of range(0, size)) {
+        out[i][j] += x * b[k][j];
+      }
+    }
+  }
+  return out;
+}
+
+function main(): void {
+  const size = 700;
+  const a = make(size, 1.0);
+  const b = make(size, 2.0);
+  let sum = 0.0;
+  for (const round of range(0, 1)) {
+    const c = multiply(a, b);
+    sum += c[size / 2][size / 2] + c[round][3];
+  }
+  print(sum);
+}

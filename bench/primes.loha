@@ -1,0 +1,18 @@
+function main(): void {
+  const limit = 30000000;
+  let composite = filled(limit + 1, false);
+  let count = 0;
+  let i = 2;
+  while (i <= limit) {
+    if (!composite[i]) {
+      count += 1;
+      let j = i * i;
+      while (j <= limit) {
+        composite[j] = true;
+        j += i;
+      }
+    }
+    i += 1;
+  }
+  print(count);
+}

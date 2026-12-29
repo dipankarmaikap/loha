@@ -1,0 +1,81 @@
+// Finds text in files, going through folders.
+//
+//   loha run search.loha "needle" src
+//   loha run search.loha -i "needle" src     ignores capital letters
+
+type Search = { wanted: string; ignoreCase: boolean; matches: int; files: int };
+
+function join(folder: string, name: string): string {
+  if (folder.endsWith("/")) {
+    return folder + name;
+  }
+  return `${folder}/${name}`;
+}
+
+function searchFile(search: mut Search, path: string): void throws FileError {
+  const bytes = try readBytes(path);
+  const text = textFromBytes(bytes);
+  if (text === null) {
+    return;
+  }
+  search.files += 1;
+  // Most files have no match, so look at the whole file before cutting it into lines.
+  let whole = text;
+  if (search.ignoreCase) {
+    whole = text.toLowerCase();
+  }
+  if (!whole.includes(search.wanted)) {
+    return;
+  }
+  let number = 0;
+  for (const line of text.split("\n")) {
+    number += 1;
+    let compared = line;
+    if (search.ignoreCase) {
+      compared = line.toLowerCase();
+    }
+    if (compared.includes(search.wanted)) {
+      search.matches += 1;
+      print(`${path}:${number}: ${line.trim()}`);
+    }
+  }
+}
+
+function searchAll(search: mut Search, path: string): void throws FileError {
+  if (!isFolder(path)) {
+    try searchFile(mut search, path);
+    return;
+  }
+  for (const name of try listFolder(path)) {
+    if (name.startsWith(".") || name === "node_modules") {
+      continue;
+    }
+    // One file that cannot be read should not stop the search.
+    searchAll(mut search, join(path, name)) catch (error) {
+      printError(`${error.path}: ${error.message}`);
+    }
+  }
+}
+
+function main(): void {
+  let words = programArguments();
+  const ignoreCase = words.length > 0 && words[0] === "-i";
+  if (ignoreCase) {
+    words.remove(0);
+  }
+  if (words.length < 2) {
+    printError("use: search [-i] <text> <file or folder>...");
+    exit(2);
+  }
+  let wanted = words[0];
+  if (ignoreCase) {
+    wanted = wanted.toLowerCase();
+  }
+  let search: Search = { wanted, ignoreCase, matches: 0, files: 0 };
+  for (const path of words.slice(1)) {
+    searchAll(mut search, path) catch (error) {
+      printError(`${error.path}: ${error.message}`);
+    }
+  }
+  print(`${search.matches} matches in ${search.files} files`);
+}

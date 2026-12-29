@@ -1,0 +1,418 @@
+// Reads JSON, checks it and prints it with clean spacing.
+//
+//   loha run json.loha data.json
+//   loha run json.loha data.json name     prints one field of the outer object
+
+export type Json =
+  | { kind: "null" }
+  | { kind: "boolean"; value: boolean }
+  | { kind: "number"; value: float }
+  | { kind: "string"; value: string }
+  | { kind: "array"; items: Json[] }
+  | { kind: "object"; fields: Map<string, Json> };
+
+type JsonError = { kind: "json"; message: string; at: int };
+type Reader = { text: string; at: int };
+
+const deepest = 1000;
+
+function fail(reader: Reader, message: string): void throws JsonError {
+  throw { kind: "json", message, at: reader.at };
+}
+
+function peek(reader: Reader): uint8 {
+  if (reader.at < reader.text.length) {
+    return reader.text[reader.at];
+  }
+  return 0;
+}
+
+function skipSpace(reader: mut Reader): void {
+  while (peek(reader) === " " || peek(reader) === "\n" || peek(reader) === "\r" || peek(reader) === "\t") {
+    reader.at += 1;
+  }
+}
+
+function expect(reader: mut Reader, word: string): void throws JsonError {
+  const end = reader.at + word.length;
+  if (end > reader.text.length) {
+    try fail(reader, `expected ${word}`);
+  }
+  for (const i of range(0, word.length)) {
+    if (reader.text[reader.at + i] !== word[i]) {
+      try fail(reader, `expected ${word}`);
+    }
+  }
+  reader.at = end;
+}
+
+function isDigit(c: uint8): boolean {
+  return c >= "0" && c <= "9";
+}
+
+function skipDigits(reader: mut Reader): void throws JsonError {
+  if (!isDigit(peek(reader))) {
+    try fail(reader, "expected a digit");
+  }
+  while (isDigit(peek(reader))) {
+    reader.at += 1;
+  }
+}
+
+function readNumber(reader: mut Reader): float throws JsonError {
+  const start = reader.at;
+  if (peek(reader) === "-") {
+    reader.at += 1;
+  }
+  if (peek(reader) === "0") {
+    reader.at += 1;
+  } else {
+    try skipDigits(mut reader);
+  }
+  if (peek(reader) === ".") {
+    reader.at += 1;
+    try skipDigits(mut reader);
+  }
+  if (peek(reader) === "e" || peek(reader) === "E") {
+    reader.at += 1;
+    if (peek(reader) === "+" || peek(reader) === "-") {
+      reader.at += 1;
+    }
+    try skipDigits(mut reader);
+  }
+  return parseFloat(reader.text.slice(start, reader.at)) catch 0.0;
+}
+
+function readHex(reader: mut Reader): int throws JsonError {
+  let value = 0;
+  for (const i of range(0, 4)) {
+    const c = peek(reader);
+    let digit = 0;
+    if (isDigit(c)) {
+      digit = int(c - "0");
+    } else if (c >= "a" && c <= "f") {
+      digit = int(c - "a") + 10;
+    } else if (c >= "A" && c <= "F") {
+      digit = int(c - "A") + 10;
+    } else {
+      try fail(reader, "expected four hexadecimal digits");
+    }
+    value = value * 16 + digit;
+    reader.at += 1;
+  }
+  return value;
+}
+
+/** Adds a character to bytes of UTF-8 text. */
+function pushCharacter(bytes: mut uint8[], code: int): void {
+  if (code < 0x80) {
+    bytes.push(uint8(code));
+  } else if (code < 0x800) {
+    bytes.push(uint8(0xc0 | code >> 6));
+    bytes.push(uint8(0x80 | code & 0x3f));
+  } else if (code < 0x10000) {
+    bytes.push(uint8(0xe0 | code >> 12));
+    bytes.push(uint8(0x80 | code >> 6 & 0x3f));
+    bytes.push(uint8(0x80 | code & 0x3f));
+  } else {
+    bytes.push(uint8(0xf0 | code >> 18));
+    bytes.push(uint8(0x80 | code >> 12 & 0x3f));
+    bytes.push(uint8(0x80 | code >> 6 & 0x3f));
+    bytes.push(uint8(0x80 | code & 0x3f));
+  }
+}
+
+function readEscape(reader: mut Reader, bytes: mut uint8[]): void throws JsonError {
+  const c = peek(reader);
+  reader.at += 1;
+  switch (c) {
+    case "n":
+      bytes.push("\n");
+      break;
+    case "t":
+      bytes.push("\t");
+      break;
+    case "r":
+      bytes.push("\r");
+      break;
+    case "b":
+      bytes.push(8);
+      break;
+    case "f":
+      bytes.push(12);
+      break;
+    case "\"":
+    case "\\":
+    case "/":
+      bytes.push(c);
+      break;
+    case "u":
+      let code = try readHex(mut reader);
+      if (code >= 0xd800 && code < 0xdc00) {
+        try expect(mut reader, "\\u");
+        const low = try readHex(mut reader);
+        if (low < 0xdc00 || low > 0xdfff) {
+          try fail(reader, "half of a character is missing");
+        }
+        code = 0x10000 + (code - 0xd800 << 10) + (low - 0xdc00);
+      } else if (code >= 0xdc00 && code <= 0xdfff) {
+        try fail(reader, "half of a character is missing");
+      }
+      pushCharacter(mut bytes, code);
+      break;
+    default:
+      reader.at -= 1;
+      try fail(reader, "unknown escape");
+  }
+}
+
+function readString(reader: mut Reader): string throws JsonError {
+  try expect(mut reader, "\"");
+  const start = reader.at;
+  let bytes: uint8[] = [];
+  while (reader.at < reader.text.length) {
+    const c = reader.text[reader.at];
+    if (c === "\"") {
+      // Most text has no escapes and can be cut out in one piece.
+      const text = reader.text.slice(start, reader.at);
+      reader.at += 1;
+      if (!text.includes("\\")) {
+        return text;
+      }
+      const decoded = textFromBytes(bytes);
+      if (decoded !== null) {
+        return decoded;
+      }
+      try fail(reader, "this is not valid text");
+    }
+    if (c < 32) {
+      try fail(reader, "this character needs an escape");
+    }
+    reader.at += 1;
+    if (c === "\\") {
+      try readEscape(mut reader, mut bytes);
+    } else {
+      bytes.push(c);
+    }
+  }
+  try fail(reader, "the text has no end");
+  return "";
+}
+
+function readArray(reader: mut Reader, depth: int): Json throws JsonError {
+  try expect(mut reader, "[");
+  let items: Json[] = [];
+  skipSpace(mut reader);
+  while (peek(reader) !== "]") {
+    if (items.length > 0) {
+      try expect(mut reader, ",");
+    }
+    items.push(try readValue(mut reader, depth + 1));
+    skipSpace(mut reader);
+  }
+  reader.at += 1;
+  return { kind: "array", items };
+}
+
+function readObject(reader: mut Reader, depth: int): Json throws JsonError {
+  try expect(mut reader, "{");
+  let fields = new Map<string, Json>();
+  skipSpace(mut reader);
+  while (peek(reader) !== "}") {
+    if (fields.size > 0) {
+      try expect(mut reader, ",");
+      skipSpace(mut reader);
+    }
+    const name = try readString(mut reader);
+    skipSpace(mut reader);
+    try expect(mut reader, ":");
+    fields.set(name, try readValue(mut reader, depth + 1));
+    skipSpace(mut reader);
+  }
+  reader.at += 1;
+  return { kind: "object", fields };
+}
+
+function readValue(reader: mut Reader, depth: int): Json throws JsonError {
+  if (depth > deepest) {
+    try fail(reader, "too many levels");
+  }
+  skipSpace(mut reader);
+  switch (peek(reader)) {
+    case "{":
+      return try readObject(mut reader, depth);
+    case "[":
+      return try readArray(mut reader, depth);
+    case "\"":
+      return { kind: "string", value: try readString(mut reader) };
+    case "t":
+      try expect(mut reader, "true");
+      return { kind: "boolean", value: true };
+    case "f":
+      try expect(mut reader, "false");
+      return { kind: "boolean", value: false };
+    case "n":
+      try expect(mut reader, "null");
+      return { kind: "null" };
+    default:
+      return { kind: "number", value: try readNumber(mut reader) };
+  }
+}
+
+export function parseJson(text: string): Json throws JsonError {
+  let reader: Reader = { text, at: 0 };
+  const value = try readValue(mut reader, 0);
+  skipSpace(mut reader);
+  if (reader.at < text.length) {
+    try fail(reader, "there is something after the end");
+  }
+  return value;
+}
+
+function quote(text: string): string {
+  let out = "\"";
+  let done = 0;
+  for (const i of range(0, text.length)) {
+    const c = text[i];
+    if (c >= 32 && c !== "\"" && c !== "\\") {
+      continue;
+    }
+    out += text.slice(done, i);
+    done = i + 1;
+    switch (c) {
+      case "\"":
+        out += "\\\"";
+        break;
+      case "\\":
+        out += "\\\\";
+        break;
+      case "\n":
+        out += "\\n";
+        break;
+      case "\t":
+        out += "\\t";
+        break;
+      case "\r":
+        out += "\\r";
+        break;
+      default:
+        const digits = "0123456789abcdef";
+        const low = int(c & 15);
+        out += `\\u00${c >> 4}${digits.slice(low, low + 1)}`;
+    }
+  }
+  return out + text.slice(done) + "\"";
+}
+
+function write(value: Json, out: mut string, indent: string): void {
+  switch (value.kind) {
+    case "null":
+      out += "null";
+      break;
+    case "boolean":
+      out += `${value.value}`;
+      break;
+    case "number":
+      out += `${value.value}`;
+      break;
+    case "string":
+      out += quote(value.value);
+      break;
+    case "array":
+      const inside = indent + "  ";
+      out += "[";
+      for (const i of range(0, value.items.length)) {
+        if (i > 0) {
+          out += ",";
+        }
+        out += "\n" + inside;
+        write(value.items[i], mut out, inside);
+      }
+      if (value.items.length > 0) {
+        out += "\n" + indent;
+      }
+      out += "]";
+      break;
+    case "object":
+      const inside = indent + "  ";
+      let first = true;
+      out += "{";
+      for (const name of value.fields.keys()) {
+        if (!first) {
+          out += ",";
+        }
+        first = false;
+        out += `\n${inside}${quote(name)}: `;
+        const field = value.fields.get(name);
+        if (field !== null) {
+          write(field, mut out, inside);
+        }
+      }
+      if (!first) {
+        out += "\n" + indent;
+      }
+      out += "}";
+  }
+}
+
+export function formatJson(value: Json): string {
+  let out = "";
+  write(value, mut out, "");
+  return out;
+}
+
+function main(): void {
+  const words = programArguments();
+  if (words.length === 0 || words.length > 2) {
+    printError("use: json <file> [field]");
+    exit(2);
+  }
+  const text = readFile(words[0]) catch (error) {
+    printError(`${error.path}: ${error.message}`);
+    exit(1);
+    return;
+  };
+  const value = parseJson(text) catch (error) {
+    printError(`${words[0]}: ${error.message} (at byte ${error.at})`);
+    exit(1);
+    return;
+  };
+  if (words.length === 1) {
+    print(formatJson(value));
+    return;
+  }
+  if (value.kind === "object") {
+    const field = value.fields.get(words[1]);
+    if (field !== null) {
+      print(formatJson(field));
+      return;
+    }
+  }
+  printError(`there is no field ${words[1]}`);
+  exit(1);
+}
+
+function isValid(text: string): boolean {
+  parseJson(text) catch (error) {
+    return false;
+  }
+  return true;
+}
+
+test "valid and wrong JSON" {
+  for (const good of ["0", "-1.5e+3", " [ ] ", "{\"a\":[1,{}],\"b\":null}", "\"\\u00e9\\ud83d\\ude00\\n\""]) {
+    assert(isValid(good));
+  }
+  for (const bad of ["", "01", "1.", "[1,]", "{\"a\"}", "tru", "\"a", "\"\\x\"", "\"\\ud800\"", "[1] 2", "{,}", "\"\n\""]) {
+    assert(!isValid(bad));
+  }
+}
+
+function comesBack(text: string): boolean
+  ensures result
+{
+  const again = parseJson(quote(text)) catch (error) {
+    return false;
+  };
+  return again.kind === "string" && again.value === text;
+}

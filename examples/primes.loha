@@ -1,0 +1,29 @@
+// Counts the primes below a limit by trying every odd divisor.
+const LIMIT = 20 * 1000;
+
+function isPrime(n: int): boolean {
+  if (n < 2) {
+    return false;
+  }
+  if (n % 2 === 0) {
+    return n === 2;
+  }
+  let divisor = 3;
+  while (divisor * divisor <= n) {
+    if (n % divisor === 0) {
+      return false;
+    }
+    divisor += 2;
+  }
+  return true;
+}
+
+function main(): void {
+  let found = 0;
+  for (const n of range(0, LIMIT)) {
+    if (isPrime(n)) {
+      found += 1;
+    }
+  }
+  print(`${found} primes below ${LIMIT}`);
+}

@@ -1,0 +1,7 @@
+function greet(name: string, age: int): string {
+  return `Hello ${name}, you are ${age}`;
+}
+
+function main(): void {
+  print(greet("Sam", 30));
+}

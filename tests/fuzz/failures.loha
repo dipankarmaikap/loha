@@ -1,0 +1,35 @@
+
+        type RangeError = { kind: "range"; value: int };
+        function port(text: string): int throws ParseError | RangeError {
+            const n = try parseInt(text);
+            if (n > 65535) { throw { kind: "range", value: n }; }
+            return n;
+        }
+        function both(a: string, b: string): void throws RangeError | ParseError { print((try port(a)) + try port(b)); }
+    
+function main(): void {
+
+        print(port("80") catch 1);
+print(port("x") catch 1);
+print(port("99999") catch 2);
+        for (const t of ["7", "x", "70000"]) {
+            const p = port(t) catch (error) {
+                switch (error.kind) { case "parse": print(`not a number: ${error.text}`);
+break;
+case "range": print(`too big: ${error.value}`);
+break;
+}
+                continue;
+            };
+            print(p);
+        }
+        both("1", "2") catch (e) { print("no");
+}
+        both("1", "b") catch (e) { print(e.kind);
+}
+        const text = readFile("does-not-exist") catch (error) { print(`${error.path} ${error.message}`);
+return;
+};
+        print(text);
+    
+}

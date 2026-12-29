@@ -1,0 +1,174 @@
+// Snake that plays by itself, with a game loop that keeps a steady speed.
+//
+//   loha run snake.loha            plays in the terminal
+//   loha run snake.loha 200        plays 200 steps at once and shows the end
+
+type Direction = "up" | "down" | "left" | "right";
+type Point = { x: int; y: int };
+type Game = {
+  width: int;
+  height: int;
+  snake: Point[];
+  direction: Direction;
+  food: Point;
+  seed: int;
+  score: int;
+  over: boolean;
+};
+
+const stepTime = 80.0;
+
+function same(a: Point, b: Point): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
+function hits(snake: Point[], point: Point): boolean {
+  for (const part of snake) {
+    if (same(part, point)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The same seed always gives the same game. */
+function random(game: mut Game, limit: int): int
+  requires limit > 0
+  ensures result >= 0 && result < limit
+{
+  game.seed = ((game.seed & 0x7fffffff) * 1103515245 + 12345) & 0x7fffffff;
+  return (game.seed >> 8) % limit;
+}
+
+function placeFood(game: mut Game): void {
+  while (true) {
+    const x = random(mut game, game.width);
+    const y = random(mut game, game.height);
+    const food: Point = { x, y };
+    if (!hits(game.snake, food)) {
+      game.food = food;
+      return;
+    }
+  }
+}
+
+function newGame(width: int, height: int, seed: int): Game {
+  let game: Game = {
+    width,
+    height,
+    snake: [{ x: width / 2, y: height / 2 }],
+    direction: "right",
+    food: { x: 0, y: 0 },
+    seed,
+    score: 0,
+    over: false,
+  };
+  placeFood(mut game);
+  return game;
+}
+
+function move(point: Point, direction: Direction): Point {
+  switch (direction) {
+    case "up":
+      return { x: point.x, y: point.y - 1 };
+    case "down":
+      return { x: point.x, y: point.y + 1 };
+    case "left":
+      return { x: point.x - 1, y: point.y };
+    case "right":
+      return { x: point.x + 1, y: point.y };
+  }
+}
+
+function isFree(game: Game, point: Point): boolean {
+  return point.x >= 0 && point.y >= 0 && point.x < game.width && point.y < game.height && !hits(game.snake, point);
+}
+
+function distance(a: Point, b: Point): int {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+/** Goes to the food, but never into a wall or itself when there is another way. */
+function steer(game: Game): Direction {
+  let best = game.direction;
+  let bestScore = 1000000;
+  const all: Direction[] = ["up", "right", "down", "left"];
+  for (const direction of all) {
+    const next = move(game.snake[0], direction);
+    if (isFree(game, next)) {
+      const score = distance(next, game.food);
+      if (score < bestScore) {
+        best = direction;
+        bestScore = score;
+      }
+    }
+  }
+  return best;
+}
+
+function step(game: mut Game): void {
+  game.direction = steer(game);
+  const head = move(game.snake[0], game.direction);
+  if (!isFree(game, head)) {
+    game.over = true;
+    return;
+  }
+  const ate = same(head, game.food);
+  game.snake.insert(0, own head);
+  if (ate) {
+    game.score += 1;
+    placeFood(mut game);
+  } else {
+    game.snake.pop();
+  }
+}
+
+function draw(game: Game): string {
+  let picture = filled(game.height, filled(game.width, "."));
+  picture[game.food.y][game.food.x] = "*";
+  for (const part of game.snake) {
+    picture[part.y][part.x] = "o";
+  }
+  picture[game.snake[0].y][game.snake[0].x] = "O";
+  let out = "";
+  for (const row of picture) {
+    out += row.join("") + "\n";
+  }
+  return out + `score ${game.score}`;
+}
+
+function main(): void {
+  const words = programArguments();
+  if (words.length > 0) {
+    let game = newGame(20, 10, 7);
+    for (const i of range(0, parseInt(words[0]) catch 100)) {
+      if (!game.over) {
+        step(mut game);
+      }
+    }
+    print(draw(game));
+    return;
+  }
+  let game = newGame(30, 15, now() & 0xffff);
+  write("\x1b[2J");
+  // Drawing can be slow or fast. The game always moves at the same speed.
+  let last = clock();
+  let behind = 0.0;
+  while (!game.over) {
+    const time = clock();
+    behind += Math.min(time - last, 250.0);
+    last = time;
+    while (behind >= stepTime && !game.over) {
+      step(mut game);
+      behind -= stepTime;
+    }
+    write("\x1b[H" + draw(game) + "\n");
+    sleep(16);
+  }
+  print("game over");
+}
+
+test "a new game has room for food" {
+  const game = newGame(3, 1, 5);
+  assert(!hits(game.snake, game.food));
+}

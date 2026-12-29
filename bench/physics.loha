@@ -1,0 +1,47 @@
+type Body = { x: float; y: float; z: float; vx: float; vy: float; vz: float; mass: float };
+
+function step(bodies: mut Body[], time: float): void {
+  const count = bodies.length;
+  for (const i of range(0, count)) {
+    for (const j of range(i + 1, count)) {
+      const dx = bodies[i].x - bodies[j].x;
+      const dy = bodies[i].y - bodies[j].y;
+      const dz = bodies[i].z - bodies[j].z;
+      const square = dx * dx + dy * dy + dz * dz + 0.01;
+      const pull = time / (square * Math.sqrt(square));
+      const mi = bodies[i].mass * pull;
+      const mj = bodies[j].mass * pull;
+      bodies[i].vx -= dx * mj;
+      bodies[i].vy -= dy * mj;
+      bodies[i].vz -= dz * mj;
+      bodies[j].vx += dx * mi;
+      bodies[j].vy += dy * mi;
+      bodies[j].vz += dz * mi;
+    }
+  }
+  for (const i of range(0, count)) {
+    bodies[i].x += time * bodies[i].vx;
+    bodies[i].y += time * bodies[i].vy;
+    bodies[i].z += time * bodies[i].vz;
+  }
+}
+
+function energy(bodies: Body[]): float {
+  let total = 0.0;
+  for (const b of bodies) {
+    total += b.mass * (b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) / 2;
+  }
+  return total;
+}
+
+function main(): void {
+  let bodies: Body[] = [];
+  for (const i of range(0, 5)) {
+    const n = float(i);
+    bodies.push({ x: n * 1.5, y: n * n * 0.3, z: 2 - n, vx: 0.1 * n, vy: 0, vz: 0.05, mass: 1 + n });
+  }
+  for (const i of range(0, 5000000)) {
+    step(mut bodies, 0.001);
+  }
+  print(energy(bodies));
+}

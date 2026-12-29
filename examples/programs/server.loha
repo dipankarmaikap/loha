@@ -1,0 +1,273 @@
+// A small web server. It serves many visitors at the same time, on one core.
+//
+//   loha run server.loha 8080 public
+//
+// /hello?name=Sam greets, /count counts visits, anything else is a file from the folder.
+
+type Request = { method: string; path: string; query: Map<string, string> };
+type Response = { status: int; type: string; body: uint8[] };
+type BadRequest = { kind: "bad request"; why: string };
+type Site = { folder: string; visits: int };
+
+/** Someone who is connected, and what they have sent so far. */
+type Visitor = { connection: Connection; bytes: uint8[]; since: float };
+
+const mostBytes = 65536;
+const patience = 10000.0; // milliseconds for sending a whole request
+const door = 0;           // the number that stands for the server itself
+
+/** Finds the empty line that ends the first part of a request. */
+function headEnd(bytes: uint8[]): int | null {
+  for (const i of range(3, bytes.length)) {
+    if (bytes[i] === "\n" && bytes[i - 1] === "\r" && bytes[i - 2] === "\n" && bytes[i - 3] === "\r") {
+      return i + 1;
+    }
+  }
+  return null;
+}
+
+function hexValue(c: uint8): int | null {
+  if (c >= "0" && c <= "9") {
+    return int(c - "0");
+  }
+  if (c >= "a" && c <= "f") {
+    return int(c - "a") + 10;
+  }
+  if (c >= "A" && c <= "F") {
+    return int(c - "A") + 10;
+  }
+  return null;
+}
+
+/** Turns `%20` and `+` back into the characters they stand for. */
+function decode(text: string): string throws BadRequest {
+  let bytes: uint8[] = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === "+") {
+      bytes.push(" ");
+    } else if (text[i] === "%" && i + 2 < text.length) {
+      const high = hexValue(text[i + 1]);
+      const low = hexValue(text[i + 2]);
+      if (high === null || low === null) {
+        throw { kind: "bad request", why: "wrong use of %" };
+      }
+      bytes.push(uint8(high * 16 + low));
+      i += 2;
+    } else {
+      bytes.push(text[i]);
+    }
+    i += 1;
+  }
+  const decoded = textFromBytes(bytes);
+  if (decoded === null) {
+    throw { kind: "bad request", why: "the address is not valid text" };
+  }
+  return decoded;
+}
+
+function parseRequest(head: string): Request throws BadRequest {
+  const words = head.split("\r\n")[0].split(" ");
+  if (words.length !== 3 || !words[1].startsWith("/")) {
+    throw { kind: "bad request", why: "the first line is wrong" };
+  }
+  let query = new Map<string, string>();
+  const address = words[1].split("?");
+  if (address.length > 1) {
+    for (const pair of address[1].split("&")) {
+      const parts = pair.split("=");
+      if (parts.length === 2) {
+        query.set(try decode(parts[0]), try decode(parts[1]));
+      }
+    }
+  }
+  return { method: words[0], path: try decode(address[0]), query };
+}
+
+function text(status: int, body: string): Response {
+  return { status, type: "text/plain; charset=utf-8", body: body.bytes() };
+}
+
+function typeOf(path: string): string {
+  if (path.endsWith(".html")) {
+    return "text/html; charset=utf-8";
+  }
+  if (path.endsWith(".css")) {
+    return "text/css; charset=utf-8";
+  }
+  if (path.endsWith(".js")) {
+    return "text/javascript; charset=utf-8";
+  }
+  if (path.endsWith(".png")) {
+    return "image/png";
+  }
+  return "text/plain; charset=utf-8";
+}
+
+/** Only plain names are allowed, so an address can never leave the folder. */
+function isSafe(path: string): boolean {
+  for (const part of path.slice(1).split("/")) {
+    if (part.startsWith(".") || part.includes("\\") || part.includes(":")) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function answer(site: mut Site, request: Request): Response {
+  if (request.method !== "GET") {
+    return text(405, "only GET works here\n");
+  }
+  site.visits += 1;
+  switch (request.path) {
+    case "/hello":
+      const name = request.query.get("name");
+      if (name === null) {
+        return text(200, "Hello!\n");
+      }
+      return text(200, `Hello ${name}!\n`);
+    case "/count":
+      return text(200, `${site.visits}\n`);
+    default:
+      let path = request.path;
+      if (path.endsWith("/")) {
+        path += "index.html";
+      }
+      if (!isSafe(path)) {
+        return text(404, "not found\n");
+      }
+      const body = readBytes(site.folder + path) catch (error) {
+        return text(404, "not found\n");
+      };
+      return { status: 200, type: typeOf(path), body };
+  }
+}
+
+function reason(status: int): string {
+  switch (status) {
+    case 200:
+      return "OK";
+    case 400:
+      return "Bad Request";
+    case 404:
+      return "Not Found";
+    default:
+      return "Method Not Allowed";
+  }
+}
+
+/** Answers a whole request. `head` is null when it is not valid text. */
+function reply(site: mut Site, connection: Connection, head: string | null): void throws NetworkError {
+  let response = text(400, "this is not a valid request\n");
+  if (head !== null) {
+    const request = parseRequest(head) catch (error) {
+      try send(connection, `HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
+      return;
+    };
+    response = answer(mut site, request);
+    print(`${request.method} ${request.path} ${response.status}`);
+  }
+  const length = response.body.length;
+  try send(connection, `HTTP/1.1 ${response.status} ${reason(response.status)}\r\nContent-Type: ${response.type}\r\nContent-Length: ${length}\r\nConnection: close\r\n\r\n`);
+  try sendBytes(connection, response.body);
+}
+
+/** Reads what a visitor has sent. Returns true when we are done with them. */
+function serve(site: mut Site, visitor: mut Visitor): boolean throws NetworkError {
+  const more = try receive(visitor.connection, 4096);
+  if (more.length === 0) {
+    return true;
+  }
+  visitor.bytes.append(own more);
+  const end = headEnd(visitor.bytes);
+  if (end === null) {
+    return visitor.bytes.length > mostBytes;
+  }
+  try reply(mut site, visitor.connection, textFromBytes(visitor.bytes.slice(0, end)));
+  return true;
+}
+
+function welcome(server: Server, id: int): Visitor throws NetworkError {
+  const connection = try accept(server);
+  // Someone who does not read the answer must not hold up the others for long.
+  try setTimeLimit(connection, 2000);
+  try watch(connection, id);
+  return { connection, bytes: [], since: clock() };
+}
+
+/** Lets go of visitors who take too long, which also frees their connection. */
+function dropSlow(visitors: mut Map<int, Visitor>): void {
+  for (const id of visitors.keys()) {
+    const visitor = visitors.get(id);
+    if (visitor !== null && clock() - visitor.since > patience) {
+      visitors.delete(id);
+    }
+  }
+}
+
+function run(server: Server, site: mut Site): void throws NetworkError {
+  let visitors = new Map<int, Visitor>();
+  let next = door + 1;
+  let checked = clock();
+  try watchServer(server, door);
+  while (true) {
+    const id = waitReady(1000);
+    if (clock() - checked > 1000) {
+      dropSlow(mut visitors);
+      checked = clock();
+    }
+    if (id === null) {
+      continue;
+    }
+    if (id === door) {
+      const visitor = welcome(server, next) catch (error) {
+        printError(error.message);
+        continue;
+      };
+      visitors.set(next, own visitor);
+      next += 1;
+      continue;
+    }
+    let visitor = visitors.take(id);
+    if (visitor !== null) {
+      const done = serve(mut site, mut visitor) catch (error) {
+        printError(error.message);
+        continue;
+      };
+      if (!done) {
+        visitors.set(id, own visitor);
+      }
+    }
+  }
+}
+
+function main(): void {
+  const words = programArguments();
+  if (words.length !== 2) {
+    printError("use: server <port> <folder>");
+    exit(2);
+  }
+  const port = parseInt(words[0]) catch 8080;
+  const server = listen("127.0.0.1", port) catch (error) {
+    printError(error.message);
+    exit(1);
+    return;
+  };
+  print(`listening on http://127.0.0.1:${port}`);
+  let site: Site = { folder: words[1], visits: 0 };
+  run(server, mut site) catch (error) {
+    printError(error.message);
+    exit(1);
+  }
+}
+
+test "addresses" {
+  const request = parseRequest("GET /a%20b?x=1+2&y=%C3%A9 HTTP/1.1\r\n\r\n") catch (error) {
+    assert(false);
+    return;
+  };
+  assert(request.path === "/a b");
+  assert(request.query.get("x") === "1 2");
+  assert(request.query.get("y") === "é");
+  assert(isSafe("/a/b.txt") && !isSafe("/../secret") && !isSafe("/a/..") && !isSafe("/c:/x"));
+}

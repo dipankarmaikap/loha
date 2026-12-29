@@ -1,0 +1,14 @@
+function main(): void {
+  const text = "some words, and 12 numbers 345; (more) text\n".repeat(200000);
+  let digits = 0; let words = 0; let inside = false;
+  for (const round of range(0, 10)) {
+    for (const i of range(0, text.length)) {
+      const c = text[i];
+      if (c >= "0" && c <= "9") { digits += 1; }
+      const letter = c >= "a" && c <= "z";
+      if (letter && !inside) { words += 1; }
+      inside = letter;
+    }
+  }
+  print(`${digits} ${words}`);
+}

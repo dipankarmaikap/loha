@@ -1,0 +1,26 @@
+# Looks for unknown bugs with other random programs every night. The seed is in
+# the output, so every find can be repeated on any computer.
+name: nightly
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun tests/flow.ts 600 ${{ github.run_id }}
+      - run: bun tests/generate.ts 3000 ${{ github.run_id }}
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: programs
+          path: .loha-build/generate/wrong-*
+          include-hidden-files: true

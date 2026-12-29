@@ -1,0 +1,34 @@
+# Loha
+
+Loha reads like TypeScript and compiles to a fast native program. It has no garbage collector.
+
+```ts
+function greet(name: string, age: int): string {
+  return `Hello ${name}, you are ${age}`;
+}
+
+function main(): void {
+  print(greet("Sam", 30));
+}
+```
+
+Loha is at an early stage, but everything in version 1 works: objects with one owner, unions, errors, lists, maps, several files, files and networking, C libraries and built-in tests.
+
+- [The guide](docs/GUIDE.md) teaches the language.
+- [examples/programs](examples/programs) has five real programs, including a JSON parser and a web server.
+- [SPEC.md](SPEC.md) describes the rules, and [ROADMAP.md](ROADMAP.md) what was built. [NEXT.md](NEXT.md) lists known gaps and next steps.
+
+## Try it
+
+You need [Bun](https://bun.sh) and [Rust](https://rustup.rs).
+
+```sh
+bun install
+bun run loha run examples/hello.loha
+bun run loha build examples/primes.loha --release -o primes
+bun run loha check examples/hello.loha --json
+bun run loha test examples/programs/json.loha
+bun run loha explain L0404
+```
+
+`loha run` stops with an error when a whole number grows too big. `loha build --release` is faster and wraps around instead; add `--checked` to keep the checks.

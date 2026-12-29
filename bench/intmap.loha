@@ -1,0 +1,15 @@
+function main(): void {
+  let m = new Map<int, int>();
+  let seed = 1;
+  for (const i of range(0, 3000000)) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    const k = (seed >> 4) % 200000;
+    let n = 1;
+    const old = m.get(k);
+    if (old !== null) { n = old + 1; }
+    m.set(k, n);
+  }
+  let best = 0;
+  for (const k of m.keys()) { const n = m.get(k); if (n !== null && n > best) { best = n; } }
+  print(`${m.size} ${best}`);
+}

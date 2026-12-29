@@ -1,0 +1,8 @@
+type Row = { key: int; name: string };
+function byKey(a: Row, b: Row): int { return a.key - b.key; }
+function main(): void {
+  let rows: Row[] = []; let seed = 1;
+  for (const i of range(0, 1000000)) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; rows.push({ key: seed >> 3, name: "x" }); }
+  sort(mut rows, byKey);
+  print(`${rows[0].key} ${rows[999999].key}`);
+}

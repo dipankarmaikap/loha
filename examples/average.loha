@@ -1,0 +1,23 @@
+// Whole numbers and decimals only mix through a conversion you can see.
+function average(total: int, count: int): float {
+  return float(total) / float(count);
+}
+
+function bar(length: int): string {
+  let text = "";
+  for (const i of range(0, length)) {
+    text += "#";
+  }
+  return text;
+}
+
+function main(): void {
+  let total = 0;
+  for (const day of range(1, 6)) {
+    const visits = day * day;
+    total += visits;
+    print(`day ${day}: ${bar(visits)}`);
+  }
+  print(`average ${average(total, 5)}`);
+  print(`whole average ${total / 5}`);
+}

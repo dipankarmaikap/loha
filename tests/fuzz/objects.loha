@@ -1,0 +1,43 @@
+
+        type Home = { city: string };
+        type User = { name: string; age: int; home: Home; tags: string[] };
+        type Pair = { a: Home; b: Home };
+        function greet(user: User): string { return `Hello ${user.name} ${user.age}`; }
+        function birthday(user: mut User): void { user.age += 1; user.name = user.name + "my"; }
+        function keep(user: own User): int { user.tags.push("last"); return user.tags.length; }
+        function bump(n: mut int): void { n += 1; }
+        function add(to: mut string, more: string): void { to += more; to += to; }
+        function both(a: mut Home, b: Home): void { a.city = a.city + b.city; }
+    
+function main(): void {
+
+        let user: User = { name: "Sam", age: 30, home: { city: "Oslo" }, tags: ["a"] };
+        birthday(mut user);
+print(greet(user));
+        user.home.city += "!";
+user.tags.push("b");
+user.tags[0] = "z";
+user.age *= 2;
+        const other = user.clone();
+user.age = 1;
+        print(`${other.age} ${user.age} ${user.home.city} ${user.tags.join("-")}`);
+        const home = user.home;
+print(home.city);
+        const moved = user;
+print(moved.name);
+        const tags = own moved.tags;
+print(tags.length);
+        print(keep(own other));
+        let n = 1;
+bump(mut n);
+print(n);
+        let s = "x";
+add(mut s, s);
+print(s);
+        user = { name: "New", age: 0, home: { city: "Rome" }, tags: [] };
+print(user.name);
+        let pair: Pair = { a: { city: "A" }, b: { city: "B" } };
+        both(mut pair.a, pair.b);
+print(pair.a.city);
+    
+}

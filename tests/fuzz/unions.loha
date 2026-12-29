@@ -1,0 +1,58 @@
+
+        type Shape = { kind: "circle"; radius: float } | { kind: "square"; size: float } | { kind: "dot" };
+        type Color = "red" | "blue";
+        type Expr = { kind: "num"; value: int } | { kind: "add"; left: Expr; right: Expr } | { kind: "neg"; of: Expr };
+        function area(shape: Shape): float {
+            switch (shape.kind) {
+                case "circle": return 3.0 * shape.radius * shape.radius;
+                case "square": return shape.size * shape.size;
+                case "dot": return 0;
+            }
+        }
+        function name(shape: Shape): string {
+            if (shape.kind === "circle") { return `c${shape.radius}`; }
+            if (shape.kind !== "square") { return "dot"; }
+            return `s${shape.size}`;
+        }
+        function next(color: Color): Color { switch (color) { case "red": return "blue"; case "blue": return "red"; } }
+        function evaluate(e: Expr): int {
+            switch (e.kind) {
+                case "num": return e.value;
+                case "add": return evaluate(e.left) + evaluate(e.right);
+                case "neg": return -evaluate(e.of);
+            }
+        }
+    
+function main(): void {
+
+        const shapes: Shape[] = [{ kind: "circle", radius: 1.0 }, { kind: "square", size: 2 }, { kind: "dot" }];
+        for (const s of shapes) { print(`${s.kind} ${area(s)} ${name(s)}`);
+}
+        let color: Color = "red";
+print(color);
+color = next(color);
+print(color);
+print(color === "blue");
+        const expr: Expr = { kind: "add", left: { kind: "num", value: 2 }, right: { kind: "neg", of: { kind: "num", value: 5 } } };
+        print(evaluate(expr));
+        const copy = expr.clone();
+print(evaluate(copy));
+        for (const i of range(0, 5)) {
+            switch (i) { case 0: case 1: print("low");
+break;
+case 3: break;
+default: if (i === 4) { break;
+} print("other");
+}
+        }
+        switch ("b") { case "a": print("a");
+break;
+case "b": print("b");
+break;
+default: print("?");
+}
+        for (const i of range(0, 3)) { switch (i) { case 1: continue;
+default: print(i);
+} }
+    
+}

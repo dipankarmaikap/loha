@@ -1,0 +1,56 @@
+
+        type Item = { value: int; next: Item | null };
+        type Tree = { value: int; left: Tree | null; right: Tree | null };
+        function sum(item: Item | null): int { if (item === null) { return 0; } return item.value + sum(item.next); }
+        function count(head: Item | null): int { let n = 0; let at = head; while (at !== null) { n += 1; at = at.next; } return n; }
+        function insert(tree: mut Tree | null, value: int): void {
+            if (tree === null) { tree = { value, left: null, right: null }; return; }
+            if (value < tree.value) { insert(mut tree.left, value); } else { insert(mut tree.right, value); }
+        }
+        function collect(tree: Tree | null, out: mut int[]): void {
+            if (tree !== null) { collect(tree.left, mut out); out.push(tree.value); collect(tree.right, mut out); }
+        }
+        function find(items: Item[], value: int): Item | null {
+            for (const item of items) { if (item.value === value) { return item.clone(); } }
+            return null;
+        }
+    
+function main(): void {
+
+        let head: Item | null = null;
+        for (const i of range(0, 4)) { head = { value: i, next: head };
+}
+        print(sum(head));
+print(count(head));
+        if (head !== null) { head.value = 10;
+if (head.next !== null) { head.next.value = 20;
+} }
+        print(sum(head));
+        if (head !== null) { const rest = take(mut head.next);
+print(sum(rest));
+print(sum(head));
+}
+        let tree: Tree | null = null;
+        for (const i of [5, 2, 8, 1, 9, 2]) { insert(mut tree, i);
+}
+        let out: int[] = [];
+collect(tree, mut out);
+        let text = "";
+for (const v of out) { text += `${v} `;
+} print(text);
+        let maybe: int | null = null;
+print(maybe === null);
+maybe = 3;
+print(maybe + 1);
+print(maybe === 3);
+        let name: string | null = "a";
+print(name === "a");
+name = null;
+print(name === "a");
+        const found = find([{ value: 1, next: null }, { value: 2, next: null }], 2);
+        if (found === null) { print("none");
+return;
+}
+        print(found.value);
+    
+}

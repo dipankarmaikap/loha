@@ -1,0 +1,12 @@
+type P = { x: int; name: string };
+function main(): void {
+  let sum = 0;
+  for (const i of range(0, 3000000)) {
+    const s = `n${i}`;
+    const t = s.slice(1);
+    const p: P = { x: t.length, name: t };
+    const q = p.clone();
+    sum += q.x + q.name.length;
+  }
+  print(sum);
+}

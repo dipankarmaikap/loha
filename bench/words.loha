@@ -1,0 +1,21 @@
+function main(): void {
+  let text = "";
+  let seed = 1;
+  for (const i of range(0, 600000)) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    text += `w${(seed >> 8) % 50000} `;
+  }
+  let counts = new Map<string, int>();
+  for (const word of text.split(" ")) {
+    let n = 1;
+    const old = counts.get(word);
+    if (old !== null) { n = old + 1; }
+    counts.set(word, n);
+  }
+  let total = 0;
+  for (const key of counts.keys()) {
+    const n = counts.get(key);
+    if (n !== null) { total += n * key.length; }
+  }
+  print(`${counts.size} ${total}`);
+}

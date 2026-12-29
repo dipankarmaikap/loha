@@ -1,0 +1,26 @@
+function steps(start: int): int {
+  let n = start;
+  let count = 0;
+  while (n !== 1) {
+    if (n % 2 === 0) {
+      n /= 2;
+    } else {
+      n = n * 3 + 1;
+    }
+    count += 1;
+  }
+  return count;
+}
+
+function main(): void {
+  let best = 0;
+  let bestStart = 0;
+  for (const i of range(1, 2000000)) {
+    const count = steps(i);
+    if (count > best) {
+      best = count;
+      bestStart = i;
+    }
+  }
+  print(`${bestStart} ${best}`);
+}

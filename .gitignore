@@ -1,0 +1,9 @@
+node_modules/
+# Build output
+.loha-build/
+dist/
+*.exe
+*.pdb
+# Local only
+opencode.json
+HANDOVER.md

@@ -1,0 +1,37 @@
+
+function main(): void {
+
+        const t = "héllo {x}";
+print(t.length);
+print(t[0] === "h");
+print(t.characters().length);
+print(t.slice(0, 1));
+print(t.slice(3));
+        print(t.indexOf("x")  === 9);
+print("a,b,,c".split(",").length);
+print("  hi ".trim());
+print("Ab".toUpperCase() + "Ab".toLowerCase());
+        print("ab".repeat(3));
+print("7".padStart(3, "0"));
+print("a-b-c".replaceAll("-", "+"));
+print("abc".startsWith("ab"));
+print("abc".endsWith("ab"));
+        const back = textFromBytes("ok".bytes());
+if (back !== null) { print(back);
+}
+        let i = 0;
+while (i < t.length && t[i] !== " ") { i += 1;
+} print(i);
+        switch (t[7]) { case "{": print("open");
+break;
+default: print("no");
+}
+        print(Math.sqrt(16.0));
+print(Math.max(3, 7));
+print(Math.abs(-2));
+print(Math.round(2.5));
+print(Math.min(1.5, 2));
+print(Math.floor(-1.5));
+        print(parseFloat("2.5") catch 0);
+    
+}

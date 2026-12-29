@@ -1,0 +1,75 @@
+
+        type User = { name: string; age: int };
+        type Op = { run: (a: int) => int };
+        function byAge(a: User, b: User): int { return a.age - b.age; }
+        function double(n: int): int { return n * 2; }
+        function apply(f: (n: int) => int, n: int): int { return f(f(n)); }
+    
+function main(): void {
+
+        let users: User[] = [{ name: "B", age: 2 }, { name: "A", age: 3 }, { name: "C", age: 2 }];
+        sort(mut users, byAge);
+let names = "";
+for (const u of users) { names += u.name;
+} print(names);
+        let n = [3, 1, 2];
+sort(mut n);
+print(n[0]);
+print(n.length);
+n.insert(1, 9);
+print(n.remove(0));
+print(n[0]);
+        swap(mut n, 0, n.length - 1);
+print(n[0]);
+n.reverse();
+print(n[0]);
+print(n.includes(2));
+print(n.indexOf(77) === null);
+        const last = n.pop();
+if (last !== null) { print(last);
+}
+        n.push(n.length);
+n.append([4, 5]);
+print(n.slice(1).length);
+n.clear();
+print(n.length);
+        let grid = filled(2, filled(3, 0));
+grid[1][2] = 5;
+grid[1][2] += 1;
+print(grid[1][2] + grid[0][2]);
+        let counts: Map<string, int> = new Map();
+        for (const w of "b a b c b".split(" ")) { const old = counts.get(w);
+if (old === null) { counts.set(w, 1);
+} else { counts.set(w, old + 1);
+} }
+        for (const k of counts.keys()) { const v = counts.get(k);
+if (v !== null) { print(`${k}=${v}`);
+} }
+        print(counts.size);
+print(counts.has("a"));
+print(counts.delete("a"));
+print(counts.has("a"));
+print(counts.size);
+        let groups = new Map<int, User[]>();
+        for (const u of users) { let list = groups.take(u.age) ;
+if (list === null) { groups.set(u.age, [u.clone()]);
+} else { list.push(u.clone());
+groups.set(u.age, own list);
+} }
+        const two = groups.get(2);
+if (two !== null) { print(two.length);
+print(two[1].name);
+}
+        const f: (a: User, b: User) => int = byAge;
+print(f(users[0], users[2]));
+        print(apply(double, 4));
+const op: Op = { run: double };
+print(op.run(8));
+        let words = ["pear", "fig"];
+sort(mut words);
+print(words.join(","));
+        let fs = [2.5, -1.0];
+sort(mut fs);
+print(fs[0]);
+    
+}
