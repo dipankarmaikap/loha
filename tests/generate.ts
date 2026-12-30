@@ -945,7 +945,7 @@ function program(): { l: string; t: string } {
         }
     return {
         l: LP + functions + ml + "}\n",
-        t: TT + `return (m)=>{mode=m;out=[];let err="";try{${mt}}catch(x){if(!(x instanceof Stop))throw x;err=x.message}return {out:out.join("\\n"),err}}`,
+        t: TT + `return (m)=>{mode=m;out=[];let err="";try{${mt}}catch(x){if(!(x instanceof Stop||(x instanceof RangeError&&/memory|length/i.test(x.message))))throw x;err=x instanceof Stop?x.message:"long"}return {out:out.join("\\n"),err}}`,
     }
 }
 const kinds: [string, boolean][] = []
@@ -956,7 +956,11 @@ let tried = 0
 /** Runs one program in both builds and in JavaScript. Returns what is wrong, or null. */
 async function problem(source: string, js: string, name: string): Promise<[string, string] | null> {
     const run = new Function(js)() as (mode: number) => { out: string; err: string }
+    // Programs that go on for too long, or double a text again and again, say nothing.
+    const answers = [run(0), run(1)] as const
     for (const checked of [true, false]) {
+        const wanted = answers[checked ? 0 : 1]
+        if (wanted.err === "long") return null
         const { rust, diagnostics } = compile("m.loha", (f) => (f === "m.loha" ? source : null), { checked })
         if (rust === null) return [`refused only as a whole: ${diagnostics[0]!.code}`, `line ${diagnostics[0]!.span.line}`]
         const built = await buildRust(rust, `${name}-${checked}`, "run", folder)
@@ -965,9 +969,7 @@ async function problem(source: string, js: string, name: string): Promise<[strin
         rmSync(built.program, { force: true })
         const [out, err] = [p.stdout, p.stderr].map((b) => b.toString().replaceAll("\r\n", "\n").trimEnd()) as [string, string]
         if (/panicked/.test(err)) return ["a Rust message", err.slice(0, 300)]
-        const wanted = run(checked ? 0 : 1)
-        // Programs that go on for too long say nothing.
-        if (wanted.err === "long" || p.exitCode === null) return null
+        if (p.exitCode === null) return null
         const code = /error (L\d+)/.exec(err)?.[1] ?? ""
         if (out === wanted.out.trimEnd() && code === wanted.err) continue
         const [a, b] = [out.split("\n"), wanted.out.split("\n")]

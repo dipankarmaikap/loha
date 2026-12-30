@@ -206,3 +206,25 @@ describe("the compiler stays fast", () => {
         expect(time(source)).toBeLessThan(3000)
     })
 })
+
+test("joined text is one step, however many parts it has", () => {
+    // Found by the nightly run on December 30, 2026: Rust showed an error.
+    const chg = "function chg(p: mut P): int { p.n += 1; return p.n; }"
+    const wrong = [
+        'print(("" + p.name) + `${chg(mut p)}`);',
+        'print("x" + p.name + `${chg(mut p)}`);',
+        'print("x" + (p.name + ("y" + `${chg(mut p)}`)));',
+        'let t = "a"; t += "x" + p.name + `${chg(mut p)}`; print(t);',
+        'print(("x" + p.name + `${chg(mut p)}`) === "a");',
+    ]
+    for (const body of wrong) expect({ body, codes: codes(`${declarations}${chg}${main(`let p = make("n"); ${body}`)}`) }).toEqual({ body, codes: ["L0306"] })
+    // Nothing looks at `p` any more, or not yet, when it changes.
+    const right = ['print("x" + `${p.n}` + `${chg(mut p)}`);', 'print("x" + `${chg(mut p)}` + p.name);', 'print("x" + `${p.name}` + `${chg(mut p)}`);']
+    for (const body of right) expect({ body, codes: codes(`${declarations}${chg}${main(`let p = make("n"); ${body}`)}`) }).toEqual({ body, codes: [] })
+})
+
+test("joined text with a change in it", async () => {
+    const chg = "function chg(p: mut P): int { p.n += 1; return p.n; }"
+    const body = 'let p = make("n"); print("x" + `${p.n}` + `${chg(mut p)}` + p.name); print("x" + `${p.name}` + `${chg(mut p)}`);'
+    expect((await execute("together-joined", `${declarations}${chg}${main(body)}`)).out).toBe("x12n\nxn3\n")
+}, slow)

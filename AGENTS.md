@@ -23,6 +23,8 @@ Read `docs/GUIDE.md` to write Loha, `SPEC.md` for the rules and `ROADMAP.md` for
   - `bun tests/flow.ts`: small programs with conditions, loops and early exits. Finds a wrong proof in the checker. The fastest one.
   - `bun tests/generate.ts`: typed programs, compared with the same program in JavaScript. Finds wrong values and a wrong order.
   - `bun tests/fuzz.ts`: changed examples. Finds programs that Loha accepts and Rust refuses.
+- After a change to `src/check`, `bun tests/mutate.ts ownership.ts` (or another file there) breaks each condition and lists what no test noticed. Add a test, or a reason why it does no harm.
+- What Loha says some 400 small programs is in `tests/messages.txt`. After changing a message, run `UPDATE=1 bun test tests/messages.test.ts` and read the difference.
 - Test a feature together with checks for `null`, changes, moves, loops and early exits, not only alone. `tests/together.test.ts` has examples.
 - An exception in a test needs its reason next to it.
 - Measure speed with `bun bench/run.ts`. Release builds must stay within 10% of the handwritten Rust.

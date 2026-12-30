@@ -1,6 +1,6 @@
 # Testing plan: finding the bugs we do not know about
 
-**Status:** steps 1 to 5 and 8 are done, except where a box is open. The bugs below were in commit `4695d07` and are fixed, except the slow `rustc` in part G. For whoever picks this up, person or AI agent. Read `AGENTS.md` first.
+**Status:** all steps are done since December 30, 2026. The bugs below were in commit `4695d07` and are fixed, except the slow `rustc` in part G, which we cannot change. For whoever picks this up, person or AI agent. Read `AGENTS.md` first.
 
 ## Short answer
 
@@ -123,7 +123,7 @@ In this order. Write each check **before** fixing the bugs it should find: a che
 - [x] A test for every bug above, in `tests/together.test.ts` and `tests/cli.test.ts`. They failed before the fixes.
 - [x] All of A to F.
 - [x] The slow parts of Loha itself in G: 20 loops inside each other went from 32 s to under 0.1 s, and writing the Rust code for 5000 functions from 2.3 to 0.3 s.
-- [ ] `rustc` still needs about 18 s for 1000 larger functions that call each other in a chain.
+- [x] `rustc` still needs about 18 s for 1000 larger functions that call each other in a chain. **Left as it is:** the time is spent inside `rustc`. Without any optimizing it is still a third, and dividing the work does not help. Real programs do not look like this.
 
 ### Step 2. Random conditions and loops
 
@@ -148,23 +148,26 @@ In this order. Write each check **before** fixing the bugs it should find: a che
 
 ### Step 6. Break the compiler on purpose
 
-- [ ] A script turns conditions in `src/check` off one at a time and runs the tests. Every change that nobody notices gets a test, or a note that it does no harm.
+- [x] `tests/mutate.ts` turns conditions in `src/check` off one at a time and runs the tests. A change that nobody notices gets a test, or an entry in `harmless` with the reason.
+- **Result:** the first runs left 143 changes that no test noticed: 31 of 97 in `ownership.ts`, 27 of 54 in `names.ts`, 30 of 39 in `constant.ts` and 55 of 545 in `checker.ts`. Now none are left: each got a test, or a reason in the script why it does no harm. It also found code that could never run, which is gone, and some unclear errors.
 - **Works when** the number of unnoticed changes goes down each time.
 
 ### Step 7. Same meaning, same answer
 
-- [ ] Rename variables, add a block, or move a value into a variable. The program must still be accepted and print the same.
+- [x] `tests/same.test.ts` gives everything in the example programs another name, puts every block in one more block, and stores values in a variable first. The programs must still be accepted and print the same.
+- **Result:** no bug found.
 
 ### Step 8. Size
 
 - [x] Tests with a time limit for loops inside each other and calls in a row, the two cases that grew without end.
 - [x] Code that goes deeper than anyone writes gets error L0115 instead of a crash.
-- [ ] A test that doubling any program takes at most 2.5 times as long in Loha's own stages.
+- [x] Doubling eleven kinds of programs takes at most 2.5 times as long in Loha's own stages. Also in `tests/same.test.ts`.
+- **Result:** found that unions with many parts, and long chains of types, took four times as long. A union with 1600 parts went from about 4 to 0.2 seconds.
 
 ### Step 9. Every night
 
 - [x] GitHub runs steps 2 and 3 for an hour each night and shows the seed (`.github/workflows/nightly.yml`). Every push runs 20 seconds of step 2 and 60 of step 3.
-- [ ] Every find becomes a small test that stays.
+- [x] Every find becomes a small test that stays. The first night, December 30, 2026, found joined text with a change in it, and decimals exactly between two short ones. See `tests/together.test.ts` and `tests/run.test.ts`.
 
 ## Rules from now on
 

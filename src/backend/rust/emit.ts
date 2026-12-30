@@ -1,8 +1,8 @@
 /** Turns the middle format into one Rust source file. */
 import type { Span } from "../../diagnostics/span"
-import { isPlace, rootOf, type IrExpression, type IrFunction, type IrLiteral, type IrProgram, type IrStatement, type Local } from "../../ir/ir"
+import { isPlace, joined, rootOf, type IrExpression, type IrFunction, type IrLiteral, type IrProgram, type IrStatement, type Local } from "../../ir/ir"
 import {
-    isDeep, isFree, isPlain, kindOf, kindsOf, notCloneable, typeKey, typeName,
+    isDeep, isFree, isPlain, kindOf, kindsOf, notCloneable, placesOf, typeKey, typeName,
     type ObjectType, type Type, type UnionType,
 } from "../../ir/types"
 import type { Mode } from "../../syntax/ast"
@@ -183,12 +183,19 @@ class Emitter {
                 `    #[inline(always)] fn take${m.id}(self) -> ${m.type} { match self { ${name}::K${m.id}(v) => ${m.boxed ? "v.open()" : "v"}${other} } }`,
             )
         }
-        for (const name of new Set(type.members.flatMap((m) => m.fields.map((f) => f.name)))) {
+        const fields = new Map<string, { having: ObjectType[]; types: Map<string, Type> }>()
+        for (const m of type.members) {
+            for (const f of m.fields) {
+                const found = fields.get(f.name) ?? { having: [] as ObjectType[], types: new Map<string, Type>() }
+                fields.set(f.name, found)
+                found.having.push(m)
+                if (!found.types.has(typeKey(f.type))) found.types.set(typeKey(f.type), f.type)
+            }
+        }
+        for (const [name, { having, types }] of fields) {
             // Fields that can be read before the kind is known. See `sharedField` in the checker.
-            const having = type.members.filter((m) => m.fields.some((f) => f.name === name))
-            const types = new Set(having.map((m) => typeKey(m.fields.find((f) => f.name === name)!.type)))
             if (name === "kind" || types.size !== 1) continue
-            const field = this.type(having[0]!.fields.find((f) => f.name === name)!.type)
+            const field = this.type([...types.values()][0]!)
             const other = having.length < type.members.length ? ", _ => unreachable!()" : ""
             lines.push(
                 `    #[inline(always)] fn every_${name}(&self) -> &${field} { match self { ${having.map((m) => `${union}::K${m.id}(_) => &self.get${m.id}().f_${name}`).join(", ")}${other} } }`,
@@ -234,7 +241,7 @@ class Emitter {
     }
 
     private choice(type: Type & { kind: "choice" }, text: string): string {
-        return `${this.type(type)}::V${type.texts.toSorted().indexOf(text)}`
+        return `${this.type(type)}::V${placesOf(type.texts).get(text)}`
     }
 
     // Functions
@@ -842,11 +849,6 @@ class Emitter {
         if (e.kind === "string") return rustText(e.value)
         return e.kind === "use" && e.how === "view" ? `${this.at(e.place, false)}.as_str()` : `${this.value(e)}.as_str()`
     }
-}
-
-/** The parts of `a + b + c`, so that the text is made once. */
-function joined(e: IrExpression): IrExpression[] {
-    return e.kind === "binary" && e.operator === "+" && e.type.kind === "string" ? [...joined(e.left), ...joined(e.right)] : [e]
 }
 
 /** Whether a place depends on a position or key that has to be worked out. */

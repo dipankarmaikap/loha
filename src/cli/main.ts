@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
-import { basename, dirname, join, resolve } from "node:path"
+import { basename, dirname, extname, join, resolve } from "node:path"
 import { analyze, compile, type ReadFile } from "../compiler/compile"
 import { explanations, type Code } from "../diagnostics/codes"
 import { formatDiagnostic, toJson } from "../diagnostics/format"
@@ -104,7 +104,9 @@ async function build(args: string[]): Promise<number> {
     const checked = !release || options.has("--checked")
     const name = basename(file, ".loha")
     const toFile = !options.has("--rust")
-    const target = output ?? (toFile ? (process.platform === "win32" ? `${name}.exe` : name) : null)
+    // Windows only starts a program by its name when that ends in .exe.
+    const end = process.platform === "win32" ? ".exe" : ""
+    const target = output === null ? (toFile ? `${name}${end}` : null) : toFile && extname(output) === "" && !isFolder(output) ? `${output}${end}` : output
     const made = toRust(file, { checked })
     if (made === null) return 1
     if (target === null) {

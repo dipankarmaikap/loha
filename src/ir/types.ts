@@ -105,15 +105,31 @@ export function typeName(type: Type): string {
     }
 }
 
+/**
+ * Remembers an answer about a list of parts or texts. A list belongs to one
+ * type and never changes, and working it out again for every use of a type with
+ * hundreds of parts would take most of the time.
+ */
+function remembered<K extends object, V>(work: (list: K) => V): (list: K) => V {
+    const known = new WeakMap<K, V>()
+    return (list) => {
+        let value = known.get(list)
+        if (value === undefined) known.set(list, (value = work(list)))
+        return value
+    }
+}
+const keyOfTexts = remembered((texts: string[]) => `choice(${texts.map((t) => JSON.stringify(t)).toSorted().join()})`)
+const keyOfMembers = remembered((members: ObjectType[]) => `union(${members.map((m) => m.id).toSorted((a, b) => a - b).join()})`)
+
 /** Equal for types that are the same. Objects are told apart by their declaration, the rest by their parts. */
 export function typeKey(type: Type): string {
     switch (type.kind) {
         case "choice":
-            return `choice(${type.texts.map((t) => JSON.stringify(t)).toSorted().join()})`
+            return keyOfTexts(type.texts)
         case "object":
             return `object${type.id}`
         case "union":
-            return `union(${type.members.map((m) => m.id).toSorted((a, b) => a - b).join()})`
+            return keyOfMembers(type.members)
         case "nullable":
             return `${typeKey(type.inner)}?`
         case "array":
@@ -176,31 +192,46 @@ export function isDeep(type: Type): boolean {
     }
 }
 
-/** A type inside `type` that cannot be copied, or null. */
-export function notCloneable(type: Type, seen = new Set<number>()): Type | null {
+const cannotCopy = new WeakMap<ObjectType, Type | null>()
+
+/** A type inside `type` that cannot be copied, or null. Only for types that are complete. */
+export function notCloneable(type: Type): Type | null {
+    const seen = new Set<ObjectType>()
+    const found = findHandle(type, seen)
+    // Nothing was found anywhere, so also not from any object on the way.
+    if (found === null) for (const object of seen) cannotCopy.set(object, null)
+    return found
+}
+
+function findHandle(type: Type, seen: Set<ObjectType>): Type | null {
     switch (type.kind) {
         case "handle":
             return type
-        case "object":
-            if (seen.has(type.id)) return null
-            seen.add(type.id)
-            return first(type.fields.map((f) => f.type), seen)
+        case "object": {
+            const known = cannotCopy.get(type)
+            if (known !== undefined) return known
+            if (seen.has(type)) return null
+            seen.add(type)
+            const found = first(type.fields.map((f) => f.type), seen)
+            if (found !== null) cannotCopy.set(type, found)
+            return found
+        }
         case "union":
             return first(type.members, seen)
         case "nullable":
-            return notCloneable(type.inner, seen)
+            return findHandle(type.inner, seen)
         case "array":
-            return notCloneable(type.item, seen)
+            return findHandle(type.item, seen)
         case "map":
-            return notCloneable(type.value, seen)
+            return findHandle(type.value, seen)
         default:
             return null
     }
 }
 
-function first(types: Type[], seen: Set<number>): Type | null {
+function first(types: Type[], seen: Set<ObjectType>): Type | null {
     for (const t of types) {
-        const found = notCloneable(t, seen)
+        const found = findHandle(t, seen)
         if (found !== null) return found
     }
     return null
@@ -208,8 +239,12 @@ function first(types: Type[], seen: Set<number>): Type | null {
 
 /** The type of `value.kind` for a union. */
 export function kindsOf(union: UnionType): Type & { kind: "choice" } {
-    return { kind: "choice", texts: union.members.map(kindOf), name: null }
+    return kindsOfMembers(union.members)
 }
+const kindsOfMembers = remembered((members: ObjectType[]): Type & { kind: "choice" } => ({ kind: "choice", texts: members.map(kindOf), name: null }))
+
+/** The place of each text of a choice in the Rust code, which does not depend on how it was written. */
+export const placesOf = remembered((texts: string[]) => new Map(texts.toSorted().map((t, i) => [t, i])))
 
 /** The fixed text in an object's `kind` field, or "" when it has none. */
 export function kindOf(object: ObjectType): string {

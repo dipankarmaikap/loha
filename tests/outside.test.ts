@@ -2,9 +2,10 @@
 import { expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { connect } from "node:net"
 import { join } from "node:path"
 import { compile } from "../src/compiler/compile"
-import { codes, execute, files, main } from "./helpers"
+import { build, codes, execute, files, main } from "./helpers"
 
 const slow = 60_000
 
@@ -214,3 +215,41 @@ test("the same C function with two shapes", () => {
     const c = "extern function abs(x: int32): int32;"
     expect(codes(`import { a } from "./c"; extern function abs(x: int64): int64; function main(): void { }`, { "c.loha": `${c} export const a = 1;` })).toEqual(["L0802"])
 })
+
+test("a busy server does not turn visitors away", async () => {
+    // Windows refuses new visitors when 128 are waiting. Loha takes them in while the program does something else.
+    const body = `
+        const port = parseInt(programArguments()[0]) catch 0;
+        const server = listen("127.0.0.1", port) catch (e) { print(e.message); return; };
+        watchServer(server, 7) catch (e) { return; };
+        print("ready");
+        sleep(1500);
+        let all: Connection[] = [];
+        while (all.length < 300) {
+            const id = waitReady(5000);
+            if (id === null) { print("nobody"); return; }
+            assert(id === 7);
+            const c = accept(server) catch (e) { return; };
+            send(c, "hi") catch (e) { };
+            all.push(own c);
+        }
+        print(all.length);
+        // Everyone was let in, so there is no news left.
+        print(waitReady(50) === null);`
+    const program = await build("busy-server", main(body))
+    const spare = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } })
+    const { port } = spare
+    spare.stop(true)
+    const server = Bun.spawn([program, String(port)], { stdout: "pipe", stderr: "pipe" })
+    const reader = server.stdout.getReader()
+    expect(new TextDecoder().decode((await reader.read()).value).trim()).toBe("ready")
+    const visits = await Promise.all(Array.from({ length: 300 }, () => new Promise<string>((done) => {
+        const socket = connect(port, "127.0.0.1")
+        socket.on("data", (d) => done(d.toString()))
+        socket.on("error", (e) => done(e.message))
+    })))
+    expect(visits.filter((v) => v !== "hi")).toEqual([])
+    let rest = ""
+    for (let part = await reader.read(); !part.done; part = await reader.read()) rest += new TextDecoder().decode(part.value)
+    expect(rest.replaceAll("\r\n", "\n")).toBe("300\ntrue\n")
+}, 60_000)

@@ -1,0 +1,1028 @@
+// The declarations that every program below starts with.
+type P = { name: string; n: int; next: P | null; items: int[] };
+type S = { kind: "a"; n: int; only: int; mixed: int } | { kind: "b"; n: int; mixed: string };
+type C = "red" | "blue";
+type Bad = { kind: "bad"; n: int };
+type Worse = { kind: "worse" };
+type K = { f: (n: int) => int };
+const LIMIT = 10;
+const WORDS = "a";
+function twice(n: int): int { return n * 2; }
+function nothing(): void { }
+function make(): P { return { name: "a", n: 1, next: null, items: [1] }; }
+function maybe(n: int): int | null { if (n > 1) { return n; } return null; }
+function some(): P | null { return make(); }
+function shape(): S { return { kind: "a", n: 1, only: 2, mixed: 3 }; }
+function fails(n: int): int throws Bad { if (n > 5) { throw { kind: "bad", n }; } return n; }
+function look(p: P): int { return p.n; }
+function edit(p: mut P): void { p.n = 2; }
+function keep(p: own P): void { print(p.n); }
+function up(n: mut int): void { n += 1; }
+function byN(a: P, b: P): int { return a.n - b.n; }
+=== Inside main
+nothing2();
+    L0401 there is nothing named `nothing2` here | did you mean `nothing`?
+const a = nothing();
+    L0403 this call returns nothing, so there is no value to store
+const a = null;
+    L0421 the type of `a` is not clear | write `const a: User | null = null;` with the type you need
+let a = null;
+    L0421 the type of `a` is not clear | write `let a: User | null = null;` with the type you need
+5 = 3;
+    L0110 only a variable, a field or an item can be changed
+twice(1) = 3;
+    L0110 only a variable, a field or an item can be changed
+LIMIT = 3;
+    L0409 `LIMIT` is a `const` and cannot change | use a `let` inside a function | declared here
+LIMIT += 1;
+    L0409 `LIMIT` is a `const` and cannot change | use a `let` inside a function | declared here
+let t = "abc"; t[0] = "x";
+    L0409 a `string` never changes | build a new text, or change the array from `.bytes()`
+let s = shape(); s.kind = "b";
+    L0409 the `kind` of an object cannot change | assign a whole new object
+let e: Bad = { kind: "bad", n: 1 }; e.kind = "bad";
+    L0409 the `kind` of an object cannot change | assign a whole new object
+make().n = 3;
+    L0409 this value has no name, so the change would be lost | store it in a `let` first
+const p = make(); p.n = 3;
+    L0409 `p` is a `const` and cannot change | declare it with `let p` | declared here
+const n = 1; n = 2;
+    L0409 `n` is a `const` and cannot change | declare it with `let n` | declared here
+let m = new Map<int, P>(); m.get(1) = null;
+    L0110 only a variable, a field or an item can be changed
+let m = new Map<int, P>(); const q = m.get(1); if (q !== null) { q.n = 3; }
+    L0304 `q` only looks at an object that belongs elsewhere | change the original, or use `.clone()` to get your own copy | declared here
+for (const i of range(0, 3)) { i = 2; }
+    L0409 `i` is a loop variable and cannot change | copy it first, as in `let copy = i;` | declared here
+let l = [make()]; for (const p of l) { p.n = 2; }
+    L0409 `p` is a loop variable and cannot change | go through positions with `range(0, list.length)` and change `list[i]` | declared here
+let l = [make()]; const v = l[0]; v.n = 3;
+    L0304 `v` only looks at an object that belongs elsewhere | change the original, or use `.clone()` to get your own copy | declared here
+let l = [make()]; let v = l[0]; v.n = 3;
+    L0304 `v` only looks at an object that belongs elsewhere | change the original, or use `.clone()` to get your own copy | declared here
+let l = [make()]; let v = l[0]; v = make(); print(v.n);
+    L0308 `v` only looks at objects that belong elsewhere, so it cannot keep a new one | store the new object in its own variable first | declared here
+for (const x of 5) { print(1); }
+    L0403 `for` cannot go through `int` | use `range(0, 10)`
+for (const x of "abc") { print(1); }
+    L0403 `for` cannot go through `string` | go through `.characters()` or `.bytes()`
+for (const x of new Map<int, int>()) { print(1); }
+    L0403 `for` cannot go through `Map<int, int>` | go through `.keys()`
+for (const x of some()) { print(1); }
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+for (const x of make()) { print(1); }
+    L0403 `for` cannot go through `P`
+for (const x of missing) { print(1); }
+    L0401 there is nothing named `missing` here
+for (const x of range(5)) { print(x); }
+    L0407 `range` takes 2 values but got 1 | write `range(0, 10)` for 0 to 9
+for (const x of range(0, "a")) { print(x); }
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+const s = shape(); switch (s) { default: print(1); }
+    L0403 `switch` needs the `kind` of `S` | write `switch (s.kind)`
+const n = maybe(2); switch (n) { default: print(1); }
+    L0420 this might be `null` | check it first: `if (n !== null) { ... }`
+switch (make()) { default: print(1); }
+    L0403 `switch` does not work on `P` | use `if`
+switch (1.5) { default: print(1); }
+    L0403 `switch` does not work on `float` | use `if`
+switch (missing) { case 1: print(1); }
+    L0401 there is nothing named `missing` here
+switch (3) { case 1: print(1); }
+    L0419 `switch` on `int` needs a `default` | add `default:` for every other value
+switch (3) { case 1: print(1); break; case 1: print(2); break; default: print(3); }
+    L0423 this case is already handled above | remove it
+switch (3) { default: print(1); break; case 1: print(2); }
+    L0110 `default` must come last
+switch (3) { case 1: print(1); default: print(2); }
+    L0418 this case would continue into the next one | end it with `break;` or `return`
+switch (3) { case twice(1): print(1); break; default: print(2); }
+    L0403 a `case` must be a plain value | use `if` for anything else
+switch (3) { case missing: print(1); break; default: print(2); }
+    L0401 there is nothing named `missing` here
+switch (3) { case "a": print(1); break; default: print(2); }
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+const c: C = "red"; switch (c) { case "red": print(1); }
+    L0419 not every case is handled: "blue" is missing | add `case "blue":`
+const c: C = "red"; switch (c) { case "green": print(1); break; default: print(2); }
+    L0403 "green" is not one of "red", "blue"
+const s = shape(); switch (s.kind) { case "b": print(s.mixed); }
+    L0419 not every case is handled: "a" is missing | add `case "a":`
+switch (shape().kind) { case "a": print(1); break; case "b": print(2); }
+    ok
+const s = shape(); switch (s.kind) { case "a": print(s.only); break; default: print(s.mixed.length); }
+    ok
+break;
+    L0411 `break` is not inside a loop
+continue;
+    L0411 `continue` is not inside a loop
+return 5;
+    L0403 this function returns nothing | remove the value, or change the result type
+throw { kind: "bad", n: 1 };
+    L0702 this function does not say that it can fail | add `throws` and the error type after the result type
+throw missing;
+    L0401 there is nothing named `missing` here
+assert();
+    L0407 `assert` takes 1 value but got 0
+assert(true, false);
+    L0407 `assert` takes 1 value but got 2
+assert(5);
+    L0405 a condition must be `boolean`, but this is `int` | write `5 !== 0`
+const a = assert(true);
+    L0403 `assert` is a statement and gives no value | write it on a line of its own
+if (5) { print(1); }
+    L0405 a condition must be `boolean`, but this is `int` | write `5 !== 0`
+if ("a") { print(1); }
+    L0405 a condition must be `boolean`, but this is `string` | write `"a" !== ""`
+if (maybe(1)) { print(1); }
+    L0405 a condition must be `boolean`, but this is `int | null` | write `maybe(1) !== null`
+if (make()) { print(1); }
+    L0405 a condition must be `boolean`, but this is `P`
+if (missing) { print(1); }
+    L0401 there is nothing named `missing` here
+const p = some(); print(p.n);
+    L0420 this might be `null` | check it first: `if (p !== null) { ... }`
+const p = some(); p.items.push(1);
+    L0420 this might be `null` | check it first: `if (p !== null) { ... }`
+print(some().n);
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+const l: int[] | null = null; print(l[0]);
+    L0420 this might be `null` | check it first: `if (l !== null) { ... }`
+let p = make(); let q = make(); q = p.next;
+    L0420 this might be `null` | check it first: `if (p.next !== null) { ... }`
+const p = make(); const q: P = p.next;
+    L0420 this might be `null` | check it first: `if (p.next !== null) { ... }`
+const p = make(); const l = [p.items];
+    L0302 `p.items` still belongs to `p` | write `own p.items` to take it and give up the rest, or `p.items.clone()` for a copy
+let l = [make()]; const m = [l[0]];
+    L0302 `l[0]` still belongs to `l` | write `l[0].clone()` for a second copy
+const l = [make().items]; const k = [l[0]];
+    L0302 `l[0]` still belongs to `l` | write `l[0].clone()` for a second copy
+const server = listen("a", 1) catch (e) { return; }; const s2 = server.clone();
+    L0309 `Server` cannot be copied | pass it to the functions that need it
+const server = listen("a", 1) catch (e) { return; }; const l = [own server]; const k = [l[0]]; print(k.length);
+    L0302 `l[0]` still belongs to `l`
+const server = listen("a", 1) catch (e) { return; }; const l = [own server]; const k = l.slice(0); print(k.length);
+    L0309 `Server` cannot be copied
+const server = listen("a", 1) catch (e) { return; }; const l = filled(2, own server);
+    L0309 `Server` cannot be copied
+const n: int = 1.5;
+    L0404 expected `int` but this is `float` | write `int(1.5)`
+const n: float = twice(1);
+    L0404 expected `float` but this is `int` | write `float(twice(1))`
+const n: int32 = twice(1);
+    L0404 expected `int32` but this is `int` | write `int32(twice(1))`
+const n: int = maybe(1);
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+const s: string = 5;
+    L0403 expected `string` but this is `int` | write `${5}` in backticks
+const s: string = true;
+    L0403 expected `string` but this is `boolean` | write `${true}` in backticks
+const s: string = make();
+    L0403 expected `string` but this is `P`
+const n: int = "5";
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+const n: int = nothing();
+    L0403 expected `int` but this is `void` | this call returns nothing
+const n: P = 5;
+    L0403 expected `P` but this is `int`
+const c: C = "blu";
+    L0403 "blu" is not one of "red", "blue" | did you mean "blue"?
+const c: C = "zebra";
+    L0403 "zebra" is not one of "red", "blue"
+const c: C = WORDS;
+    L0403 expected `C` but this is `string`
+const n: uint8 = 300;
+    L0410 300 does not fit in `uint8` | `uint8` goes from 0 to 255
+const n: uint8 = -1;
+    L0410 -1 does not fit in `uint8` | `uint8` goes from 0 to 255
+const n: int = 9223372036854775808;
+    L0410 9223372036854775808 does not fit in `int` | `int` goes from -9223372036854775808 to 9223372036854775807
+const n: float32 = 16777217;
+    L0410 `float32` cannot hold 16777217 exactly
+const n: float32 = 1e300;
+    L0410 this number does not fit in `float32`
+const p = { n: 1 };
+    L0421 it is not clear which type this object has | give the variable a type, as in `const user: User = { ... };`
+const n: int = { n: 1 };
+    L0403 expected `int` but this is an object
+const n: Missing = { n: 1 };
+    L0414 there is no type `Missing`
+const s: S = { n: 1 };
+    L0417 this object needs a `kind`: "a", "b"
+const s: S = { kind: "c" };
+    L0403 "c" is not one of "a", "b" | did you mean "a"?
+const s: S = { kind: "bb" };
+    L0403 "bb" is not one of "a", "b" | did you mean "b"?
+const b: Bad = { kind: "bad", m: 1 };
+    L0417 `Bad` also needs `n` | add `n: ...`
+    L0417 `Bad` has no field `m` | did you mean `n`?
+const b: Bad = { kind: "bad", n: 1, n: 2 };
+    L0417 `n` is given twice | remove one
+const b: Bad = { kind: "bad" };
+    L0417 `Bad` also needs `n` | add `n: ...`
+const p: P = { name: "a" };
+    L0417 `P` also needs `n`, `next`, `items` | add `n: ...`
+const a = [];
+    L0421 it is not clear what this array contains | give the variable a type, as in `const list: int[] = [];`
+const a = [null];
+    L0421 it is not clear what this array contains | give the variable a type, as in `const list: int[] = [];`
+const a = [nothing()];
+    L0403 this call returns nothing, so it cannot be an item
+const a = [1, "a"];
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+const a = [1, missing];
+    L0401 there is nothing named `missing` here
+const a: Missing = [1];
+    L0414 there is no type `Missing`
+const m = new Map();
+    L0421 it is not clear what this `Map` contains | write `new Map<string, int>()` with the types you need
+const m: int = new Map();
+    L0421 it is not clear what this `Map` contains | write `new Map<string, int>()` with the types you need
+const m: Map<int, int> = new Map();
+    ok
+const m = new Map<int>();
+    L0414 `Map` needs to know what it contains | write `Map<string, int>`
+print(-"a");
+    L0406 `-` does not work on `string`
+print(!5);
+    L0406 `!` does not work on `int`
+print(~1.5);
+    L0406 `~` does not work on `float`
+print(-maybe(1));
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+print(-uint8(3));
+    L0406 `uint8` cannot be negative | convert it to `int` first
+print(-missing);
+    L0401 there is nothing named `missing` here
+print(1 === null);
+    L0403 `int` is never `null` | remove this check
+print(missing === null);
+    L0401 there is nothing named `missing` here
+print(1 && 2);
+    L0406 `&&` does not work on `int` | compare each side, as in `a !== 0`
+print(true && maybe(1));
+    L0406 `&&` does not work on `int | null` | write `maybe(1) !== null`
+print("a" || true);
+    L0406 `||` does not work on `string`
+print(true && missing);
+    L0401 there is nothing named `missing` here
+print(1.5 + twice(1));
+    L0404 `float` and `int` cannot be mixed with `+` | write `float(twice(1))`
+print(uint8(1) + twice(1));
+    L0404 `uint8` and `int` cannot be mixed with `+` | write `int(1)`
+print(twice(1) + uint8(1));
+    L0404 `int` and `uint8` cannot be mixed with `+` | write `int(1)`
+print(float32(1) + float(1));
+    L0404 `float32` and `float` cannot be mixed with `+` | write `float(1)`
+print("a" + twice(1));
+    L0403 `string` and `int` cannot be joined with `+` | use backticks, as in `Total: ${count}`
+print(twice(1) === "a");
+    L0403 `===` needs the same type on both sides, but got `int` and `string`
+print(1 & 2 === 2);
+    L0403 `&` needs the same type on both sides, but got `int` and `boolean` | put parentheses around the bitwise part
+print(true & false);
+    L0406 `&` does not work on `boolean` | use `&&`
+print(true + true);
+    L0406 `+` does not work on `boolean`
+print("a" - "b");
+    L0406 `-` does not work on `string`
+print(1.5 & 2.5);
+    L0406 `&` does not work on `float`
+print(make() === make());
+    L0406 `===` does not work on `P` | compare their fields
+print(nothing() === nothing());
+    L0406 `===` does not work on `void` | compare their fields
+print(twice === twice);
+    L0406 `===` does not work on `(a: int) => int` | compare their fields
+print(maybe(1) + 1);
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+print(1 + maybe(1));
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+print(maybe(1) === 1);
+    ok
+print(1 === maybe(1));
+    ok
+print("red" === WORDS);
+    ok
+print(missing + 1);
+    L0401 there is nothing named `missing` here
+print(missing < 1);
+    L0401 there is nothing named `missing` here
+print(1, 2);
+    L0407 `print` takes 1 value but got 2 | put the values in one text, as in `${a} ${b}`
+print();
+    L0407 `print` takes 1 value but got 0 | put the values in one text, as in `${a} ${b}`
+print(make());
+    L0403 `P` cannot be shown as text | show its fields
+print(make().items);
+    L0403 `int[]` cannot be shown as text | go through its items
+print(new Map<int, int>());
+    L0403 `Map<int, int>` cannot be shown as text
+print(some());
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+print(nothing());
+    L0403 this call returns nothing, so there is no value to show
+print(twice);
+    L0403 `(a: int) => int` cannot be shown as text
+print(P);
+    L0403 `P` is a type, not a value
+print(readFile);
+    L0403 `readFile` is built in and cannot be used as a value
+print(printt);
+    L0401 there is nothing named `printt` here | did you mean `print`?
+print(twicee(1));
+    L0401 there is nothing named `twicee` here | did you mean `twice`?
+print(Math);
+    L0403 `Math` is built in and cannot be used as a value
+print(Math.PI);
+    ok
+print(Math.sqrt);
+    L0417 `Math` has no value named `sqrt` | call it: `Math.sqrt(...)`
+print(Math.PO);
+    L0417 `Math` has no value named `PO`
+print(Math.sqr(4));
+    L0417 `Math` has no `sqr` | did you mean `sqrt`?
+print(Math.sqrt());
+    L0407 `Math.sqrt` takes 1 value but got 0 | call it as `Math.sqrt(float)`
+print(Math.abs());
+    L0407 `Math.abs` takes 1 value but got 0
+print(Math.max(1));
+    L0407 `Math.max` takes 2 values but got 1
+print(Math.max(1, "a"));
+    L0403 `Math.max` needs numbers, but this is `string`
+print(Math.max(twice(1), 1.5));
+    L0404 expected `int` but this is `float` | write `int(1.5)`
+print(Math.max(missing, 1));
+    L0401 there is nothing named `missing` here
+print(Math.abs(missing));
+    L0401 there is nothing named `missing` here
+console.log(1);
+    L0208 there is no `console` in Loha | use `print(...)`
+print(console);
+    L0401 there is nothing named `console` here
+const e = console.error;
+    L0208 there is no `console` in Loha | use `print(...)`
+const x = 5; x();
+    L0413 `x` is a value, not a function | declared here
+const x = 5; x(own missing);
+    L0413 `x` is a value, not a function | declared here
+    L0401 there is nothing named `missing` here
+LIMIT();
+    L0413 `LIMIT` is a constant, not a function | declared here
+P();
+    L0413 `P` is a type, not a function | declared here
+make()();
+    L0413 `make()` is a value, not a function
+missing();
+    L0401 there is nothing named `missing` here
+twice();
+    L0407 `twice` takes 1 value but got 0 | call it as `twice(n: int)` | declared here
+twice(1, 2);
+    L0407 `twice` takes 1 value but got 2 | call it as `twice(n: int)` | declared here
+"a".slice();
+    L0407 `slice` takes 1 to 2 values but got 0 | call it as `slice(int, int)`
+"a".slice(1, 2, 3);
+    L0407 `slice` takes 1 to 2 values but got 3 | call it as `slice(int, int)`
+"a".foo();
+    L0417 `string` has no `foo`
+"a".trimm();
+    L0417 `string` has no `trimm` | did you mean `trim`?
+print("a".foo);
+    L0417 `string` has no field `foo`
+print("a".trim);
+    L0417 `string` has no field `trim` | call it: `trim(...)`
+print("a".size);
+    L0417 `string` has no field `size` | did you mean `length`?
+print([1].size);
+    L0417 `int[]` has no field `size` | did you mean `length`?
+print([1].map);
+    L0417 `int[]` has no field `map` | use a `for` loop and `push` each result into a new array
+[1].map(twice);
+    L0206 `map` is not in Loha | use a `for` loop and `push` each result into a new array
+[1].foo(missing);
+    L0417 `int[]` has no `foo`
+    L0401 there is nothing named `missing` here
+new Map<int, int>().length;
+    L0114 this value is not used | remove it, or store it in a variable
+new Map<int, int>().get;
+    L0114 this value is not used | remove it, or store it in a variable
+new Map<int, int>().get();
+    L0407 `get` takes 1 value but got 0 | call it as `get(key: int)`
+new Map<int, int>()[1];
+    L0114 this value is not used | remove it, or store it in a variable
+print(make()[0]);
+    L0406 `[ ]` does not work on `P` | use `.` and the name of the field
+print(5[0]);
+    L0406 `[ ]` does not work on `int`
+print([1][1.5]);
+    L0403 a position must be a whole number, but this is `float` | write `int(1.5)`
+print([1]["a"]);
+    L0403 a position must be a whole number, but this is `string`
+print([1][missing]);
+    L0401 there is nothing named `missing` here
+print(missing[0]);
+    L0401 there is nothing named `missing` here
+print(missing.foo);
+    L0401 there is nothing named `missing` here
+missing.foo();
+    L0401 there is nothing named `missing` here
+print(make().nam);
+    L0417 `P` has no field `nam` | did you mean `name`?
+print(make().zebra);
+    L0417 `P` has no field `zebra`
+make().foo();
+    L0417 `P` has no `foo` | write a function: `foo(make())`
+shape().foo();
+    L0417 `S` has no `foo` | write a function: `foo(shape())`
+print(shape().zebra);
+    L0417 no part of `S` has a field `zebra`
+print(shape().only);
+    L0424 `only` can only be read once the `kind` is known | check it first: `if (shape().kind === "a") { ... }`
+print(shape().mixed);
+    L0424 `mixed` does not have the same type in every part of `S` | check the `kind` first
+const s = shape(); print(s.only);
+    L0424 `only` can only be read once the `kind` is known | check it first: `if (s.kind === "a") { ... }`
+const s = shape(); if (s.kind === "b") { print(s.only); }
+    L0417 `S "b"` has no field `only`
+const s = shape(); if (s.kind === "a") { print(s.only + s.mixed); }
+    ok
+const s = shape(); if (s.kind !== "a") { print(s.mixed.length); } else { print(s.only); }
+    ok
+const s = shape(); if (!(s.kind === "a")) { print(s.mixed.length); }
+    ok
+const k: K = { f: twice }; print(k.f(1)); print(k.f());
+    L0407 `k.f` takes 1 value but got 0 | call it as `k.f(a: int)`
+const k: K = { f: twicee };
+    L0401 there is nothing named `twicee` here | did you mean `twice`?
+const k: K = { f: make };
+    L0403 expected `(a: int) => int` but this is `() => P`
+fails(1);
+    L0701 this can fail with `Bad` | write `try fails(1)` to pass the error on, or `fails(1) catch (error) { ... }` to handle it
+const n = fails(1);
+    L0701 this can fail with `Bad` | write `try fails(1)` to pass the error on, or `fails(1) catch (error) { ... }` to handle it
+print(fails(1));
+    L0701 this can fail with `Bad` | write `try fails(1)` to pass the error on, or `fails(1) catch (error) { ... }` to handle it
+try fails(1);
+    L0702 this function does not say that it can fail | add `throws Bad` after the result type, or handle the error with `catch`
+const n = try twice(1);
+    L0704 this cannot fail, so `try` has no use here | remove `try`
+const n = twice(1) catch 0;
+    L0704 this cannot fail, so `catch` has no use here | remove `catch`
+const n = missing(1) catch 0;
+    L0401 there is nothing named `missing` here
+const n = fails(1) catch "a";
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+const n = fails(1) catch (e) { print(e.n); };
+    L0703 this `catch` can end without giving a `int` | end it with `return`, `throw`, `break` or `continue`, or write `catch value` to use another value
+fails(1) catch (e) { print(e.n); };
+    ok
+const n = fails(9) catch (e) { print(e.n); return; }; print(n);
+    ok
+const n = own twice(1);
+    L0307 this value is new and has no other owner | remove `own`
+const n = 5; const m = own n;
+    L0307 `int` can be reused freely, so there is nothing to give away | remove `own`
+const p = own make();
+    L0307 this value is new and has no other owner | remove `own`
+const p = make(); const q = mut p;
+    L0307 `mut` is only used on a value in a call | remove `mut`
+const p = own missing;
+    L0401 there is nothing named `missing` here
+const p = make(); const i = own p.items; print(i.length);
+    ok
+let l = [make()]; const i = own l[0];
+    L0302 `l[0]` still belongs to `l` | write `l[0].clone()` for a second copy
+const p = make(); look(own p);
+    L0303 the function only looks at this value | write `p`
+const p = make(); look(mut p);
+    L0303 the function only looks at this value | write `p`
+const p = make(); edit(mut p);
+    L0409 `p` is a `const` and cannot change | declare it with `let p` | declared here
+let p = make(); edit(p);
+    L0303 the function changes this value, so the call has to show it | write `mut p`
+let p = make(); edit(own p);
+    L0303 the function changes this value | write `mut p`
+edit(make());
+    L0409 this value has no name, so the change would be lost | store it in a `let` first
+edit(mut missing);
+    L0401 there is nothing named `missing` here
+edit(missing);
+    L0401 there is nothing named `missing` here
+let n = 1.5; up(mut n);
+    L0404 expected `int` but this is `float` | write `int(n)`
+let p = make(); keep(p);
+    L0303 the function keeps this value, so the call has to show it | write `own p`, or `p.clone()` to keep yours
+let p = make(); keep(mut p);
+    L0303 the function keeps this value | write `own p`
+let l = [make()]; keep(l[0]);
+    L0302 `l[0]` still belongs to `l` | write `l[0].clone()` for a second copy
+keep(make());
+    ok
+look(missing);
+    L0401 there is nothing named `missing` here
+const l = [1]; l.push(2);
+    L0409 `l` is a `const` and cannot change | declare it with `let l` | declared here
+let l = [1]; l.push("a");
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+let l = [make()]; const p = make(); l.push(p);
+    L0303 the function keeps this value, so the call has to show it | write `own p`, or `p.clone()` to keep yours
+let l = [make()]; sort(mut l);
+    L0403 `sort` does not know the order of `P` | pass a function that compares two items, as in `sort(mut users, byAge)`
+let l = [make()]; sort(mut l, twice);
+    L0403 expected `(a: P, b: P) => int` but this is `(a: int) => int`
+let l = [2, 1]; sort(l);
+    L0303 the function changes this value, so the call has to show it | write `mut l`
+let n = 5; sort(mut n);
+    L0403 `sort` needs an array, but this is `int`
+let n = 5; swap(mut n, 0, 1);
+    L0403 `swap` needs an array, but this is `int`
+sort();
+    L0407 `sort` takes 1 value but got 0 | call it as `sort(mut list)`
+sort(mut missing);
+    L0401 there is nothing named `missing` here
+swap(mut missing, 0, 1);
+    L0401 there is nothing named `missing` here
+let l = [1]; swap(mut l, 0);
+    L0407 `swap` takes 3 values but got 2 | call it as `swap(mut list, i, j)`
+take();
+    L0407 `take` takes 1 value but got 0 | call it as `take(mut node.next)`
+let p = make(); take(p.next);
+    L0303 `take` changes this value, so the call has to show it | write `take(mut p.next)`
+let p = make(); take(own p.next);
+    L0303 `take` changes this value, so the call has to show it | write `take(mut p.next)`
+let p = make(); take(mut p.n);
+    L0403 `take` leaves `null` behind, so it needs a place that can be `null`
+let p = make(); take(mut p);
+    L0403 `take` leaves `null` behind, so it needs a place that can be `null`
+take(mut missing);
+    L0401 there is nothing named `missing` here
+const p = make(); take(mut p.next);
+    L0409 `p` is a `const` and cannot change | declare it with `let p` | declared here
+let p = make(); if (p.next !== null) { const q = take(mut p.next); print(q.n); }
+    ok
+let p = make(); const q = take(mut p.next); print(q.n);
+    L0420 this might be `null` | check it first: `if (q !== null) { ... }`
+filled(1);
+    L0407 `filled` takes 2 values but got 1 | call it as `filled(100, 0)`
+filled(2, missing);
+    L0401 there is nothing named `missing` here
+filled("a", 1);
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+int();
+    L0407 `int` takes 1 value but got 0 | call it as `int(value)`
+int("5");
+    L0403 `int` converts numbers, but this is `string` | use `parseInt` or `parseFloat`
+int(true);
+    L0403 `int` converts numbers, but this is `boolean`
+int(maybe(1));
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+int(missing);
+    L0401 there is nothing named `missing` here
+uint8(300);
+    L0410 300 does not fit in `uint8` | `uint8` goes from 0 to 255
+Number(1);
+    L0206 `Number(...)` is not in Loha | use `parseInt` or `parseFloat` for text, or `int` and `float` for numbers
+String(1);
+    L0206 `String(...)` is not in Loha | use backticks, as in `${value}`
+string(1);
+    L0206 `string(...)` is not in Loha | use backticks, as in `${value}`
+Boolean(1);
+    L0206 `Boolean(...)` is not in Loha | compare the value, as in `value !== 0`
+boolean(1);
+    L0206 `boolean(...)` is not in Loha | compare the value, as in `value !== 0`
+Map();
+    L0413 `Map` is a type, not a function | write `new Map<string, int>()`
+const r = range(0, 3);
+    L0403 `range` can only be used in `for (const i of range(0, 10))`
+twice;
+    L0114 this value is not used | remove it, or store it in a variable
+pointerTo();
+    L0801 `pointerTo` gives a raw address, so Loha cannot check it | put it in `unsafe { ... }`
+    L0407 `pointerTo` takes 1 value but got 0 | call it as `pointerTo(mut value)`
+unsafe { let n = 1; const p = pointerTo(mut n); store(p, 5); print(load(p)); }
+    ok
+let n = 1; const p = pointerTo(mut n);
+    L0801 `pointerTo` gives a raw address, so Loha cannot check it | put it in `unsafe { ... }`
+unsafe { pointerTo(); }
+    L0407 `pointerTo` takes 1 value but got 0 | call it as `pointerTo(mut value)`
+unsafe { pointerTo(mut missing); }
+    L0401 there is nothing named `missing` here
+unsafe { nullPointer(1); }
+    L0407 `nullPointer` takes 0 values but got 1 | call it as `nullPointer()`
+unsafe { const p = nullPointer(); }
+    L0421 it is not clear what this pointer points to | give it a type, as in `const p: Pointer<uint8> = nullPointer();`
+unsafe { load(5); }
+    L0403 `load` needs a `Pointer`, but this is `int`
+unsafe { load(missing); }
+    L0401 there is nothing named `missing` here
+unsafe { load(); }
+    L0407 `load` takes 1 value but got 0 | call it as `load(pointer)`
+unsafe { store(5); }
+    L0407 `store` takes 2 values but got 1 | call it as `store(pointer, value)`
+unsafe { offset(5); }
+    L0407 `offset` takes 2 values but got 1 | call it as `offset(pointer, 1)`
+unsafe { let p = make(); print(load(pointerTo(mut p)).n); }
+    L0802 `load` works only on numbers, `boolean` and pointers
+let n = 1; let q: Pointer<int> = nullPointer(); print(load(q)); store(q, 1); q = offset(q, 1);
+    L0801 `load` uses a raw address, so Loha cannot check it | put it in `unsafe { ... }`
+    L0801 `store` uses a raw address, so Loha cannot check it | put it in `unsafe { ... }`
+    L0801 `offset` uses a raw address, so Loha cannot check it | put it in `unsafe { ... }`
+unsafe { print(1); } let q: Pointer<int> = nullPointer(); print(load(q));
+    L0801 `load` uses a raw address, so Loha cannot check it | put it in `unsafe { ... }`
+let x = 1; let x = 2;
+    L0402 `x` is already declared | choose another name | declared here
+let range = 1;
+    L0402 `range` is built into Loha | choose another name
+let x = 1; { let x = 2; print(x); } print(x);
+    ok
+print(`${make()}`);
+    L0403 `P` cannot be shown as text | show its fields
+print(`${maybe(1)}`);
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+let x: int | null = 5; print(x + 1);
+    ok
+let x: int | null = 5; x = null; print(x + 1);
+    L0420 this might be `null` | check it first: `if (x !== null) { ... }`
+let x: int | null = 5; while (x !== null) { print(x + 1); x = maybe(x); }
+    ok
+let x: int | null = 5; while (true) { print(x + 1); x = maybe(1); }
+    L0420 this might be `null` | check it first: `if (x !== null) { ... }`
+let x: int | null = 5; for (const i of range(0, 2)) { print(x + i); x = null; }
+    L0420 this might be `null` | check it first: `if (x !== null) { ... }`
+let x: int | null = 5; for (const i of range(0, 2)) { let x: int | null = 1; x = null; print(i); } print(x + 1);
+    ok
+let x: int | null = 5; for (const x of range(0, 2)) { print(x); } print(x + 1);
+    ok
+let p = some(); if (p !== null) { p.n = 2; print(p.n); }
+    ok
+let p = some(); if (p !== null && p.next !== null) { p.next = null; print(p.next.n); }
+    L0420 this might be `null` | check it first: `if (p.next !== null) { ... }`
+let p = some(); if (p !== null && p.next !== null) { p = some(); print(p.n); }
+    L0420 this might be `null` | check it first: `if (p !== null) { ... }`
+let l = [some()]; if (l[0] !== null) { print(l[0].n); }
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+let l = [1]; while (l.pop() !== null) { print(l.length); }
+    ok
+let p = make(); while (p.next !== null) { print(p.next.n); edit(mut p); }
+    ok
+let x = maybe(1); if (x === null) { return; } print(x + 1);
+    ok
+let x = maybe(1); if (x === null) { x = 1; } print(x + 1);
+    ok
+let x = maybe(1); if (x === null) { print(1); } print(x + 1);
+    L0420 this might be `null` | check it first: `if (x !== null) { ... }`
+let x = maybe(1); if (x === null) { print(1); } else { return; } print(x + 1);
+    L0420 this might be `null` | check it first: `if (x !== null) { ... }`
+let x = maybe(1); while (x === null) { x = maybe(2); } print(x + 1);
+    ok
+let x = maybe(1); while (x === null) { x = maybe(2); break; } print(x + 1);
+    L0420 this might be `null` | check it first: `if (x !== null) { ... }`
+let x = maybe(1); if (!(x === null)) { print(x + 1); }
+    ok
+let x: int | null = 1; const n = fails(1) catch (e) { x = null; return; }; print(x + n);
+    ok
+let x: int | null = 1; fails(1) catch (e) { x = null; }; print(x + 1);
+    L0420 this might be `null` | check it first: `if (x !== null) { ... }`
+let x: int | null = 1; while (true) { fails(1) catch (x) { print(x.n); }; print(x + 1); break; }
+    ok
+const x = 3; let y = -x; y = - -3; print(y);
+    ok
+let l = [make()]; l[0].items[0] = 2; l[0].next = make(); print(l[0].items[0]);
+    ok
+throw make();
+    L0702 this function does not say that it can fail | add `throws` and the error type after the result type
+let n: int[] | null = null; sort(mut n);
+    L0420 this might be `null` | check it first: `if (n !== null) { ... }`
+let l = [1]; let k: int[] | null = [2]; if (k !== null) { sort(mut k); swap(mut k, 0, 0); }
+    ok
+twice(missing, 1);
+    L0407 `twice` takes 1 value but got 2 | call it as `twice(n: int)` | declared here
+    L0401 there is nothing named `missing` here
+make().get(1);
+    L0417 `P` has no `get` | write a function: `get(make())`
+const l = [1]; print(l.clear);
+    L0417 `int[]` has no field `clear` | call it: `clear(...)`
+print(maybe(1).foo);
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+print("a".length); print([1].length); print(new Map<int, int>().size);
+    ok
+const p = make(); const q = p.next; if (q === null) { return; } print(q.n);
+    ok
+let s = shape(); if (s.kind === "a") { s = { kind: "b", n: 1, mixed: "x" }; print(s.only); }
+    L0417 `S "b"` has no field `only`
+let s = shape(); s = { kind: "b", n: 1, mixed: "x" }; print(s.mixed.length);
+    ok
+const s: S = { kind: "a", n: 1, only: 2, mixed: 3 }; print(s.only);
+    ok
+let s = shape(); if (s.kind === "a" || s.kind === "b") { print(s.only); }
+    L0424 `only` can only be read once the `kind` is known | check it first: `if (s.kind === "a") { ... }`
+const s = shape(); if (s.kind === "a" && s.only > 1) { print(s.only); }
+    ok
+const s = shape(); switch (s.kind) { case "a": break; case "b": return; } print(s.only);
+    ok
+const c: C = "red"; const s: string = c; print(s + c);
+    L0403 `string` and `C` cannot be joined with `+` | use backticks, as in `Total: ${count}`
+let l: (int | null)[] = [null, 1]; l.push(null); l.push(2);
+    ok
+let l = [null, 1]; l.push(null);
+    L0403 expected `int` but this is `null`
+    L0403 expected `int` but this is `null`
+const l: (P | null)[] = [null, make()]; const n: float = 5; const m: float | null = 5; const k: uint8 | null = -1;
+    L0410 -1 does not fit in `uint8` | `uint8` goes from 0 to 255
+const l = filled(2, 0); const k: uint8[] = filled(2, 0); const j: float[][] = filled(2, [1, 2]);
+    ok
+const a = Math.max(1, 2.5) + Math.min(2.5, 1) + Math.abs(-1.5); print(a); const b: uint8 = Math.max(1, 2); print(b);
+    ok
+print("abc"[0] === "a"); print("abc"[0] === "é"); print("a" === "abc"[0]);
+    L0403 `===` needs the same type on both sides, but got `uint8` and `string`
+const x: uint8 = "a"; const y: int = "a";
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+const h = 5 / 2; const f: float = 5 / 2;
+    L0404 expected `float` but this is `int` | write `float(5 / 2)`
+const f: float = 5.0 / 2; const g: float = 2 * 3.5; const n = twice(1) * 2; print(f + g); print(n);
+    ok
+unsafe { let p: Pointer<int> = nullPointer(); store(p, "a"); }
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+unsafe { let l = [1]; const p = pointerTo(mut l); print(load(offset(p, 0))); }
+    ok
+unsafe { offset(5, 1); store(5, 1); }
+    L0403 `offset` needs a `Pointer`, but this is `int`
+    L0403 `store` needs a `Pointer`, but this is `int`
+let l = [1]; for (const x of l) { l.push(x); }
+    L0305 `l` changes while this loop goes through it | go through a `.clone()`, or collect the changes and make them after the loop | changed here
+let l = [[1]]; for (const x of l) { l = []; print(x.length); }
+    L0305 `l` changes while this loop goes through it | go through a `.clone()`, or collect the changes and make them after the loop | changed here
+    L0305 `x` looks at `l`, which has changed since | read it again from `l`, or make `x` a `.clone()` | changed here
+const a = nothing(); print(a);
+    L0403 this call returns nothing, so there is no value to store
+const a = null; print(a);
+    L0421 the type of `a` is not clear | write `const a: User | null = null;` with the type you need
+let l = [make()]; let v = l[0]; v = [make()][0]; print(v.n);
+    L0308 `v` only looks at objects that belong elsewhere, so it cannot keep a new one | store the new object in its own variable first | declared here
+let n = 1; n += "a";
+    L0403 `int` and `string` cannot be joined with `+` | use backticks, as in `Total: ${count}`
+let n = 1; n += missing;
+    L0401 there is nothing named `missing` here
+missing = 3;
+    L0401 there is nothing named `missing` here
+missing.x = 3;
+    L0401 there is nothing named `missing` here
+missing[0] = 3;
+    L0401 there is nothing named `missing` here
+"abc".length = 2;
+    L0110 only a variable, a field or an item can be changed
+let e: Bad = { kind: "bad", n: 1 }; e.n = 2; print(e.n);
+    ok
+up(mut LIMIT);
+    L0409 `LIMIT` is a `const` and cannot change
+let m = new Map<int, P>(); take(mut m.get(1));
+    L0304 a value inside a `Map` cannot be changed in place | take it out with `take`, change it, and put it back with `set`
+const q = [[make()][0]];
+    L0302 this part cannot be taken out of a value that has no name | store the whole value in a variable first
+printError(5);
+    L0403 expected `string` but this is `int` | write `${5}` in backticks
+printError("a");
+    ok
+const c: C = "red"; printError(c);
+    ok
+let x: string | null = 5;
+    L0403 expected `string | null` but this is `int`
+let x: string | null = maybe(1);
+    L0403 expected `string | null` but this is `int | null`
+let console = make(); print(console.n);
+    L0208 there is no `console` in Loha | use `print(...)`
+const console: K = { f: twice }; print(console.f(1));
+    L0208 there is no `console` in Loha | use `print(...)`
+const l = [1]; print(l.clone);
+    L0417 `int[]` has no field `clone` | call it: `clone(...)`
+print(new Map<int, int>().get);
+    L0417 `Map<int, int>` has no field `get` | call it: `get(...)`
+print(maybe(1) < 2);
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+print(1 < maybe(1));
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+print(some() === make());
+    L0403 `===` needs the same type on both sides, but got `P | null` and `P`
+print(some() === some());
+    L0406 `===` does not work on `P | null` | compare their fields
+print(1 + true);
+    L0403 `+` needs the same type on both sides, but got `int` and `boolean`
+print(1 & "a");
+    L0403 `&` needs the same type on both sides, but got `int` and `string`
+const l: int[] | null = null; l.push(1);
+    L0420 this might be `null` | check it first: `if (l !== null) { ... }`
+print(maybe(1).foo());
+    L0420 this might be `null` | store it in a `const` and check that it is not `null`
+if (shape().kind === "a") { print(1); }
+    ok
+const s = shape(); if (s.kind < "b") { print(1); }
+    L0406 `<` does not work on `"a" | "b"`
+const a = filled(2, missing); a.nope();
+    L0401 there is nothing named `missing` here
+unsafe { const p = pointerTo(mut missing); p.nope(); }
+    L0401 there is nothing named `missing` here
+let s: S | null = null; if (LIMIT > 5) { s = { kind: "a", n: 1, only: 2, mixed: 3 }; } else { s = shape(); } print(s.n); print(s.only);
+    L0424 `only` can only be read once the `kind` is known | check it first: `if (s.kind === "a") { ... }`
+const x: float32 = 1.5; print(Math.max(2.5, x)); print(Math.max("a", x));
+    L0403 `Math.max` needs numbers, but this is `string`
+let s = shape(); if (s.kind === "a") { let t = s; t = shape(); print(t.n); }
+    ok
+let s = shape(); if (s.kind === "a") { const l = [s.clone()]; const k: S[] = l; print(k.length); }
+    ok
+print(make() === 1);
+    L0403 `===` needs the same type on both sides, but got `P` and `int`
+print(1 === make());
+    L0403 `===` needs the same type on both sides, but got `int` and `P`
+const l = [1]; print(l === 1);
+    L0403 `===` needs the same type on both sides, but got `int[]` and `int`
+=== Whole programs
+function main(n: int): void { }
+    L0412 `main` takes nothing, returns nothing and handles its own errors | write `function main(): void`
+function main(): int { return 1; }
+    L0412 `main` takes nothing, returns nothing and handles its own errors | write `function main(): void`
+function main(): void throws Bad { }
+    L0412 `main` takes nothing, returns nothing and handles its own errors | write `function main(): void`
+type main = int;
+    L0412 this program has no `main` function | add `function main(): void { ... }`
+const A = B; const B = A;
+    L0415 `A` depends on itself
+const A = 1; const C2 = A + 1; const D: uint8 = C2; function main(): void { print(D); }
+    L0404 expected `uint8` but this is `int` | write `uint8(C2)`
+const A = readLine();
+    L0415 `A` must have a value that is known while compiling | use plain values and other constants, or move this into a function
+const A = missing;
+    L0401 there is nothing named `missing` here
+const A: uint8 = 200 + 100;
+    L0410 the value of `A` does not fit in `uint8`
+const A = [1];
+    L0415 `A` must have a value that is known while compiling | use plain values and other constants, or move this into a function
+function f(n: own int): void { print(n); }
+    L0307 `own` has no use on `int`, which can be reused freely | remove `own`
+function f(n: own Missing): void { }
+    L0414 there is no type `Missing`
+function f(n: own string): void { print(n); }
+    L0307 `own` has no use on `string`, which can be reused freely | remove `own`
+function f(n: int): int { print(n); }
+    L0408 `f` can end without returning `int` | add a `return` at the end
+function f(n: int): Missing { print(n); }
+    L0414 there is no type `Missing`
+function f(): int { return; }
+    L0403 this function must return `int` | add a value after `return`
+function f(): Missing { return; }
+    L0414 there is no type `Missing`
+function f(): int { return "a"; }
+    L0403 expected `int` but this is `string` | use `parseInt` or `parseFloat`
+function f(p: P): P { return p; }
+    L0302 `p` is only lent to this function, so it cannot be kept or returned | write `p.clone()` for a second copy | declared here
+function f(p: mut P): P { return p; }
+    L0302 `p` is only lent to this function, so it cannot be kept or returned | write `p.clone()` for a second copy | declared here
+function f(p: P): P { return p.clone(); }
+    ok
+function f(p: P): void { p.n = 1; }
+    L0304 `p` is only lent to this function for reading | write `p: mut P` to let the function change it | declared here
+function f(p: P): void { p = make(); }
+    L0304 `p` is only lent to this function for reading | write `p: mut P` to let the function change it | declared here
+function f(n: int): void { n = 1; }
+    L0409 `n` is a parameter and cannot change | copy it first, as in `let copy = n;` | declared here
+function f(p: mut P): void { p.n = 1; p = make(); }
+    ok
+function f(p: own P): void { p.n = 1; }
+    ok
+function f(l: P[]): void { let v = l[0]; v.n = 1; }
+    L0304 `v` only looks at an object that belongs elsewhere | change the original, or use `.clone()` to get your own copy | declared here
+function f(p: P): int[] { return p.items; }
+    L0302 `p.items` still belongs to `p` | write `p.items.clone()` for a second copy
+function f(p: own P): int[] { return p.items; }
+    L0302 `p.items` still belongs to `p` | write `own p.items` to take it and give up the rest, or `p.items.clone()` for a copy
+function f(): int throws Worse { return try fails(1); }
+    L0702 this can also fail with `Bad` | add it: `throws Worse | Bad`
+function f(): int throws Worse { throw { kind: "bad", n: 1 }; }
+    L0403 "bad" is not one of "worse"
+    L0417 `Worse` has no field `n`
+function f(): int throws Worse | Bad { return try fails(1); }
+    ok
+function f(): int throws Missing { return try fails(1); }
+    L0414 there is no type `Missing`
+function f(n: int): int requires n { return n; }
+    L0405 a condition must be `boolean`, but this is `int` | write `n !== 0`
+function f(p: mut P): void requires edit(mut p) { }
+    L0405 a condition must be `boolean`, but this is `void`
+    L0403 a promise can only look at values, not change them
+function f(l: int[]): void requires l.push(1) { }
+    L0403 a promise can only look at values, not change them
+    L0304 `l` is only lent to this function for reading | write `l: mut int[]` to let the function change it | declared here
+function f(p: own P): void ensures p.n > 1 { keep(own p); }
+    L0403 `p` was given away, so `ensures` cannot use it
+function f(p: own P): P ensures result.n === 1 { return own p; }
+    ok
+function f(n: int): int ensures result > n { return n + 1; }
+    ok
+function f(n: int): void ensures result > n { print(n); }
+    L0401 there is nothing named `result` here
+function f(n: int): int requires (fails(n) catch 0) > 1 { return n; }
+    ok
+function f(n: int): int requires (try fails(n)) > 1 { return n; }
+    L0702 this function does not say that it can fail | add `throws Bad` after the result type, or handle the error with `catch`
+extern function f(n: mut int): void;
+    L0802 `mut` has no meaning in C | use a `Pointer`
+extern function f(s: string): void;
+    L0802 C cannot take `string` | use numbers, `boolean` or `Pointer`
+extern function f(p: P): void;
+    L0802 C cannot take `P` | use numbers, `boolean` or `Pointer`
+extern function f(): string;
+    L0802 C cannot return `string` | use a number, `boolean` or `Pointer`
+extern function f(): int throws Bad;
+    L0802 an `extern` function has only parameters and a result
+extern function f(n: int): int requires n > 1;
+    L0802 an `extern` function has only parameters and a result
+extern function f(c: (s: string) => int): void;
+    L0802 C can only call a function that takes and returns numbers, `boolean` or `Pointer`
+extern function f(c: (n: int32) => int32): void;
+    ok
+extern function f(c: (n: mut int32) => int32): void;
+    L0802 C can only call a function that takes and returns numbers, `boolean` or `Pointer`
+extern function f(c: (n: int32) => string): void;
+    L0802 C can only call a function that takes and returns numbers, `boolean` or `Pointer`
+extern function f(c: (n: int32) => int32 throws Bad): void;
+    L0802 C can only call a function that takes and returns numbers, `boolean` or `Pointer`
+extern function f(n: int32): int32; function main(): void { print(f(1)); }
+    L0801 `f` is a C function, so Loha cannot check it | put it in `unsafe { ... }`
+extern function f(n: int32): int32; function main(): void { unsafe { print(f(1)); } }
+    ok
+extern function f(n: int32): int32; function main(): void { const g = f; }
+    L0802 `f` is a C function and can only be called
+extern function f(c: (n: int) => int): void; function main(): void { const g = twice; unsafe { f(twice); f(g); } }
+    L0802 C needs the name of a function here | pass a function of this program directly
+extern function f(n: int32): int32; function main(): void { unsafe { { print(f(1)); } } print(f(2)); }
+    L0801 `f` is a C function, so Loha cannot check it | put it in `unsafe { ... }`
+type T = { a: int }; function T2(): void { } const T3 = 1; type T3 = int;
+    L0402 `T3` is already declared | choose another name | declared here
+test "a" { return; }
+    ok
+test "a" { assert(1); }
+    L0405 a condition must be `boolean`, but this is `int` | write `1 !== 0`
+function f(): void { throw { kind: "bad", n: 1 }; }
+    L0702 this function does not say that it can fail | add `throws` and the error type after the result type
+function f(): int throws Bad { throw { kind: "bad", n: 1 }; }
+    ok
+function f(): void throws Bad { throw missing; }
+    L0401 there is nothing named `missing` here
+function f(c: () => int throws Bad): int { return c(); }
+    L0701 this can fail with `Bad` | write `try c()` to pass the error on, or `c() catch (error) { ... }` to handle it
+function f(c: (p: own P, q: mut int, r: P) => void): void { c(make(), 1, make()); }
+    L0409 this value has no name, so the change would be lost | store it in a `let` first
+function f(p: P | null): P | null { return p; }
+    L0302 `p` is only lent to this function, so it cannot be kept or returned | write `p.clone()` for a second copy | declared here
+function f(p: P): void { const l = [p]; }
+    L0302 `p` is only lent to this function, so it cannot be kept or returned | write `p.clone()` for a second copy | declared here
+function f(p: mut P | null): P | null { return take(mut p); }
+    ok
+function twice2(n: int): int { return n; } function f(n: int): int { return twise2(n); }
+    L0401 there is nothing named `twise2` here | did you mean `twice2`?
+function f(n: int): int { while (true) { if (n > 1) { return 1; } } }
+    ok
+function f(n: int): int { switch (n) { case 1: return 1; default: return 2; } }
+    ok
+function f(n: int): int { switch (n) { case 1: if (n > 0) { break; } return 1; default: return 2; } }
+    L0408 `f` can end without returning `int` | add a `return` at the end
+function f(s: S): S { return s; }
+    L0302 `s` is only lent to this function, so it cannot be kept or returned | write `s.clone()` for a second copy | declared here
+function f(b: Bad): Bad | Worse { return b; }
+    L0302 `b` is only lent to this function, so it cannot be kept or returned | write `b.clone()` for a second copy | declared here
+function f(b: own Bad): Bad | Worse { return own b; }
+    ok
+function f(b: Bad | Worse): void { } function g(b: Bad): void { f(b); }
+    L0302 `Bad` has to be turned into `Bad | Worse` here, which needs its own copy | write `b.clone()`
+function f(b: Bad | Worse): void { } function g(b: Bad | Worse | null): void { f(b); }
+    L0420 this might be `null` | check it first: `if (b !== null) { ... }`
+type B = { kind: int }; function main(): void { let b: B = { kind: 1 }; b.kind = 2; print(b.kind); }
+    ok
+function f(p: P | null): Bad | null { return p; }
+    L0403 expected `Bad | null` but this is `P | null`
+function f(p: P): Bad | null { return p; }
+    L0403 expected `Bad | null` but this is `P`
+function f(c: C | null): int { return c; }
+    L0403 expected `int` but this is `"red" | "blue" | null`
+function f(n: int | null): string { return n; }
+    L0403 expected `string` but this is `int | null`
+function f(b: own Bad): void { print(b.n); } function g(): void { let e: int | null = 1; while (true) { fails(1) catch (e) { f(own e); }; print(e + 1); break; } }
+    ok
+type A = { kind: "x"; only: int }; type U = A | Worse; function f(a: mut A): void { a.only = 2; } function g(u: mut U): void { if (u.kind === "x") { f(mut u); print(u.only); } }
+    ok
+function f(n: int): int { while (true) { while (n > 1) { break; } if (n > 5) { return n; } } } function main(): void { print(f(6)); }
+    ok
+function f(n: int): int { while (true) { for (const i of range(0, n)) { if (i > 1) { continue; } } if (n > 5) { return n; } } } function main(): void { print(f(6)); }
+    ok
+function f(n: int): int { while (true) { switch (n) { case 1: if (n > 0) { break; } return 1; default: return 2; } } } function main(): void { print(f(6)); }
+    ok
+extern function sin(x: float): float; function main(): void { unsafe { print(sin(0.0)); } }
+    ok
+extern function f(x: string): float; function main(): void { }
+    L0802 C cannot take `string` | use numbers, `boolean` or `Pointer`
+const F = (x) => x; function main(): void { }
+    L0206 arrow functions are not in Loha | write a named function and pass its name
+const A = gives(1) catch (e) { return; }; type Q = { kind: "q" }; function gives(n: int): int throws Q { return n; } function main(): void { print(A); }
+    L0415 `A` must have a value that is known while compiling | use plain values and other constants, or move this into a function
+function f(n: int): int { switch (n) { case 1: while (n > 0) { break; } return 1; default: return 2; } } function main(): void { print(f(6)); }
+    ok

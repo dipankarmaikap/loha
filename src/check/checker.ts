@@ -284,9 +284,10 @@ class Checker {
             case "return":
                 return this.return(s)
             case "throw": {
-                const value = this.settle(this.expression(s.value, this.throws))
-                if (value.type.kind === "unknown") return null
-                if (this.throws === null) {
+                // Without a type for the error, an object would only lead to an error about its type.
+                const value = this.throws === null && s.value.kind === "object" ? null : this.settle(this.expression(s.value, this.throws))
+                if (value?.type.kind === "unknown") return null
+                if (value === null || this.throws === null) {
                     this.report("L0702", "this function does not say that it can fail", s.span, "add `throws` and the error type after the result type")
                     return null
                 }
@@ -394,7 +395,7 @@ class Checker {
         let place = this.expression(e)
         while (place.kind === "open" || place.kind === "member") place = place.of
         if (place.type.kind === "unknown") return null
-        if (place.kind === "index" && place.of.type.kind === "string") {
+        if (place.kind === "builtin" && place.name === "string_at") {
             this.report("L0409", "a `string` never changes", e.span, "build a new text, or change the array from `.bytes()`")
             return null
         }
@@ -514,6 +515,7 @@ class Checker {
         const key = value.kind === "tag" ? keyOf(value.of) : null
         const union = value.kind === "tag" ? (value.of.type as UnionType) : null
         const possible = key === null || union === null ? null : (this.facts.get(key)?.members ?? union.members)
+        const byKind = new Map(possible?.map((m) => [kindOf(m), m]))
         const texts = possible?.map(kindOf) ?? (type.kind === "choice" ? type.texts : null)
 
         const label: Label = { id: this.nextId++, loop: false, broken: false }
@@ -539,7 +541,7 @@ class Checker {
             if (c.tests.length === 0 && i !== s.cases.length - 1) this.report("L0110", "`default` must come last", c.span)
             this.facts = new Map(start)
             if (key !== null && possible !== null) {
-                const left = possible.filter((m) => (c.tests.length === 0 ? !seen.has(kindOf(m)) : tests.some((t) => t.value === kindOf(m))))
+                const left = c.tests.length === 0 ? possible.filter((m) => !seen.has(kindOf(m))) : [...new Set(tests.flatMap((t) => byKind.get(String(t.value)) ?? []))]
                 if (left.length > 0) this.facts.set(key, { notNull: this.facts.get(key)?.notNull ?? false, members: left })
             }
             const body = this.loop(c.body, label)
@@ -849,6 +851,12 @@ class Checker {
         return this.invalid(e.span)
     }
 
+    private notArray(e: IrExpression, name: string): IrExpression {
+        if (e.type.kind === "nullable") this.mightBeNull(e)
+        else this.report("L0403", `\`${name}\` needs an array, but this is \`${typeName(e.type)}\``, e.span)
+        return this.invalid(e.span)
+    }
+
     private mightBeNull(e: IrExpression): void {
         const text = this.text(e.span)
         const named = keyOf(e.kind === "use" ? e.place : e) !== null
@@ -1038,16 +1046,10 @@ class Checker {
     /** `known` is the object, when it was already looked at. */
     private member(e: Expression & { kind: "member" }, known: IrExpression | null = null): IrExpression {
         const name = e.name.text
-        if (e.object.kind === "name" && this.isUnknown(e.object.name)) {
-            if (e.object.name === "console") {
-                this.report("L0208", "there is no `console` in Loha", e.span, "use `print(...)`")
-                return this.invalid(e.span)
-            }
-            if (e.object.name === "Math") {
-                if (name === "PI") return { kind: "float", value: Math.PI, type: FLOAT, span: e.span }
-                this.report("L0417", `\`Math\` has no value named \`${name}\``, e.name.span, math.has(name) ? `call it: \`Math.${name}(...)\`` : null)
-                return this.invalid(e.span)
-            }
+        if (e.object.kind === "name" && e.object.name === "Math") {
+            if (name === "PI") return { kind: "float", value: Math.PI, type: FLOAT, span: e.span }
+            this.report("L0417", `\`Math\` has no value named \`${name}\``, e.name.span, math.has(name) ? `call it: \`Math.${name}(...)\`` : null)
+            return this.invalid(e.span)
         }
         const object = known ?? this.expression(e.object)
         const type = object.type
@@ -1267,7 +1269,7 @@ class Checker {
         }
         const type = left.type
         const invalid = () => (compares ? { ...this.invalid(e.span), type: BOOLEAN } : this.invalid(e.span))
-        if (!compares && (type.kind === "nullable" || right.type.kind === "nullable")) {
+        if (!equality && (type.kind === "nullable" || right.type.kind === "nullable")) {
             this.mightBeNull(type.kind === "nullable" ? left : right)
             return invalid()
         }
@@ -1425,13 +1427,7 @@ class Checker {
 
     private method(e: Expression & { kind: "call" }, callee: Expression & { kind: "member" }, expected: Type | null): IrExpression {
         const name = callee.name.text
-        if (callee.object.kind === "name" && this.isUnknown(callee.object.name)) {
-            if (callee.object.name === "Math") return this.math(e, name, expected)
-            if (callee.object.name === "console") {
-                this.report("L0208", "there is no `console` in Loha", callee.object.span, "use `print(...)`")
-                return this.invalid(e.span)
-            }
-        }
+        if (callee.object.kind === "name" && callee.object.name === "Math") return this.math(e, name, expected)
         let object = this.expression(callee.object)
         const type = object.type
         const skip = () => {
@@ -1570,7 +1566,7 @@ class Checker {
                 if (list.length !== 2 && !takes(1, "sort(mut list)")) return this.invalid(span)
                 const array = changed(0)
                 if (array.type.kind === "unknown") return this.invalid(span)
-                if (array.type.kind !== "array") return this.mismatch(array, arrayOf(UNKNOWN))
+                if (array.type.kind !== "array") return this.notArray(array, name)
                 const item = array.type.item
                 if (list.length === 1) {
                     if (!isNumber(item) && item.kind !== "string") {
@@ -1587,7 +1583,7 @@ class Checker {
                 const array = changed(0)
                 const [i, j] = [this.owned(this.expression(list[1]!, INT), INT), this.owned(this.expression(list[2]!, INT), INT)]
                 if (array.type.kind === "unknown") return this.invalid(span)
-                if (array.type.kind !== "array") return this.mismatch(array, arrayOf(UNKNOWN))
+                if (array.type.kind !== "array") return this.notArray(array, name)
                 return builtin([array, i, j], VOID)
             }
             case "take": {
@@ -1697,7 +1693,6 @@ class Checker {
 
     private declare(name: Name, type: Type, kind: Variable["kind"], storage: Storage): Local {
         const local: Local = { id: this.nextId++, name: name.text, type, storage, span: name.span }
-        if (this.scopes.length === 0) this.scopes.push(new Map())
         const scope = this.scopes.at(-1)!
         if (this.names.isFree(name, scope.get(name.text)?.local.span)) scope.set(name.text, { local, kind })
         return local
@@ -1714,10 +1709,6 @@ class Checker {
     private variableOf(local: Local): Variable | null {
         for (const scope of this.scopes) for (const v of scope.values()) if (v.local === local) return v
         return null
-    }
-
-    private isUnknown(name: string): boolean {
-        return this.lookUp(name) === null && !this.file.names.has(name)
     }
 
     private unknownName(name: string, span: Span): void {
@@ -1799,7 +1790,6 @@ function walk(node: object, visit: (node: AnyNode) => void): void {
 function containsBreak(body: IrStatement[], label: Label): boolean {
     const search = (value: unknown): boolean => {
         if (typeof value !== "object" || value === null) return false
-        if (Array.isArray(value)) return value.some(search)
         const node = value as Record<string, unknown>
         if (node.kind === "break" && node.label === label) return true
         return Object.entries(node).some(([key, v]) => !["type", "local", "label", "span", "member", "throws"].includes(key) && search(v))

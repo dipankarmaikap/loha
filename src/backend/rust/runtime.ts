@@ -342,7 +342,27 @@ ${unsafe ? `    // C can call from threads of its own, which are not checked.
     /// Shows decimals the way TypeScript names the special ones.
     pub struct Float<T>(pub T);
 
-    impl<T: Copy + Into<f64> + fmt::Display + fmt::LowerExp> fmt::Display for Float<T> {
+    /// Rust and TypeScript both show the fewest digits that give the same number back. When it is
+    /// exactly between two of those, Rust takes the upper one and TypeScript the even one.
+    fn to_even<T: Copy + Into<f64> + fmt::LowerExp + std::str::FromStr>(value: T, text: String) -> String {
+        let wide: f64 = value.into();
+        // Only a long number with few bits after the point can be exactly between two short ones.
+        if text.len() < 7 || wide.abs() >= 1e40 || (wide * (1u64 << 40) as f64).fract() != 0.0 { return text }
+        let exact = format!("{:.60e}", value);
+        let digits = |t: &str| t.split('e').next().unwrap_or("").bytes().filter(|b| b.is_ascii_digit()).map(|b| b as char).collect::<String>();
+        let (exact, mut short) = (digits(&exact).trim_end_matches('0').to_string(), digits(&format!("{:e}", value)).into_bytes());
+        let last = short.len() - 1;
+        if exact.len() != short.len() + 1 || !exact.ends_with('5') || short[last] % 2 == 0 || exact.as_bytes()[..=last] == short[..] { return text }
+        short[last] -= 1;
+        // The last digit that is not zero, in front of the exponent.
+        let end = text.find('e').unwrap_or(text.len());
+        let Some(place) = text[..end].rfind(|c: char| matches!(c, '1'..='9')) else { return text };
+        let even = format!("{}{}{}", &text[..place], short[last] as char, &text[place + 1..]);
+        // Next to a power of two, the lower one can already belong to another number.
+        if even.parse::<T>().is_ok_and(|v| v.into() == wide) { even } else { text }
+    }
+
+    impl<T: Copy + Into<f64> + fmt::Display + fmt::LowerExp + std::str::FromStr> fmt::Display for Float<T> {
         fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
             let wide: f64 = self.0.into();
             if wide.is_infinite() {
@@ -351,10 +371,10 @@ ${unsafe ? `    // C can call from threads of its own, which are not checked.
                 f.write_str("0")
             } else if wide.abs() >= 1e21 || wide.abs() < 1e-6 {
                 // The same borders as in TypeScript, which also writes the sign: 1e+21.
-                let text = format!("{:e}", self.0);
+                let text = to_even(self.0, format!("{:e}", self.0));
                 f.write_str(&if text.contains("e-") { text } else { text.replace('e', "e+") })
             } else {
-                write!(f, "{}", self.0)
+                f.write_str(&to_even(self.0, self.0.to_string()))
             }
         }
     }
@@ -857,8 +877,14 @@ ${unsafe ? `    // C can call from threads of its own, which are not checked.
     // Network
 
     type NetworkResult<T> = Result<T, [Str; 1]>;
-    pub struct Server { listener: std::net::TcpListener, watched: RefCell<Option<(Arc<Watched>, Arc<Mutex<Option<std::net::TcpStream>>>)>> }
+    pub struct Server { listener: std::net::TcpListener, watched: RefCell<Option<(Arc<Watched>, Arc<Door>)>> }
     pub struct Connection { stream: std::net::TcpStream, watched: RefCell<Option<Arc<Watched>>> }
+
+    /// Visitors who were let in and wait for the program. Without this they would wait in the
+    /// queue of the system, and Windows turns people away when 128 are in there.
+    struct Door { queue: Mutex<VecDeque<std::net::TcpStream>>, came: Condvar, left: Condvar }
+    /// Each of them is an open file, and some systems allow a program only 1024.
+    const MOST_AT_THE_DOOR: usize = 256;
 
     /// Something that a thread waits for, so that the program can wait for many things at once.
     /// The thread only looks. It never touches a value of the program.
@@ -877,8 +903,7 @@ ${unsafe ? `    // C can call from threads of its own, which are not checked.
                 look();
                 if mine.closed.load(Relaxed) { return }
                 *lock(&mine.told) = true;
-                lock(&READY.0).push_back(mine.clone());
-                READY.1.notify_one();
+                tell(&mine);
                 let mut told = lock(&mine.told);
                 while *told && !mine.closed.load(Relaxed) { told = mine.wake.wait(told).unwrap_or_else(|e| e.into_inner()) }
                 if mine.closed.load(Relaxed) { return }
@@ -899,8 +924,9 @@ ${unsafe ? `    // C can call from threads of its own, which are not checked.
     }
     impl Drop for Server {
         fn drop(&mut self) {
-            if let Some((w, _)) = self.watched.get_mut() {
+            if let Some((w, door)) = self.watched.get_mut() {
                 w.close();
+                door.left.notify_one();
                 // A visit from ourselves wakes the thread, which then closes the port.
                 if let Ok(mut at) = self.listener.local_addr() {
                     if at.ip().is_unspecified() { at.set_ip(std::net::IpAddr::from([127, 0, 0, 1])) }
@@ -924,18 +950,30 @@ ${unsafe ? `    // C can call from threads of its own, which are not checked.
         let mut watched = server.watched.borrow_mut();
         if let Some((w, _)) = &*watched { w.id.store(id, Relaxed); return Ok(()) }
         let listener = network(server.listener.try_clone())?;
-        let next = Arc::new(Mutex::new(None));
-        let place = next.clone();
-        let look = move || loop {
+        let w = Arc::new(Watched { id: AtomicI64::new(id), told: Mutex::new(false), wake: Condvar::new(), closed: AtomicBool::new(false) });
+        let door = Arc::new(Door { queue: Mutex::new(VecDeque::new()), came: Condvar::new(), left: Condvar::new() });
+        let (mine, place) = (w.clone(), door.clone());
+        network(std::thread::Builder::new().stack_size(64 << 10).spawn(move || while !mine.closed.load(Relaxed) {
             match listener.accept() {
-                Ok((c, _)) => { *lock(&place) = Some(c); return }
+                Ok((c, _)) => {
+                    let mut queue = lock(&place.queue);
+                    // The wait ends now and then by itself, in case the server closes just before it starts.
+                    while queue.len() >= MOST_AT_THE_DOOR && !mine.closed.load(Relaxed) {
+                        queue = place.left.wait_timeout(queue, std::time::Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
+                    }
+                    queue.push_back(c);
+                    // The program is told about one visitor at a time. See accept.
+                    if queue.len() == 1 { tell(&mine) }
+                    place.came.notify_one();
+                }
                 // For example too many open files. Trying again at once would keep a core busy.
                 Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
             }
-        };
-        *watched = Some((network(Watched::begin(id, look))?, next));
+        }))?;
+        *watched = Some((w, door));
         Ok(())
     }
+    fn tell(w: &Arc<Watched>) { lock(&READY.0).push_back(w.clone()); READY.1.notify_one(); }
     pub fn waitReady(ms: i64) -> Option<i64> {
         flush();
         let end = std::time::Instant::now() + std::time::Duration::from_millis(ms.clamp(0, 1 << 40) as u64);
@@ -961,14 +999,20 @@ ${unsafe ? `    // C can call from threads of its own, which are not checked.
     pub fn listen(host: &Str, at: i64) -> NetworkResult<Server> { network(std::net::TcpListener::bind((host.as_str(), port(at)?))).map(|listener| Server { listener, watched: RefCell::new(None) }) }
     pub fn accept(server: &Server) -> NetworkResult<Connection> {
         flush();
-        if let Some((w, next)) = &*server.watched.borrow() {
+        if let Some((w, door)) = &*server.watched.borrow() {
             // The other thread already has the visitor, or will soon.
-            let mut told = lock(&w.told);
-            while !*told { told = w.wake.wait_timeout(told, std::time::Duration::from_millis(5)).unwrap_or_else(|e| e.into_inner()).0 }
-            drop(told);
-            let visitor = lock(next).take();
-            w.used();
-            if let Some(c) = visitor { return Ok(connection(c)) }
+            let mut queue = lock(&door.queue);
+            loop {
+                let Some(c) = queue.pop_front() else {
+                    queue = door.came.wait(queue).unwrap_or_else(|e| e.into_inner());
+                    continue;
+                };
+                door.left.notify_one();
+                // What was told before was about this visitor. Tell again only when there is another.
+                lock(&READY.0).retain(|r| !Arc::ptr_eq(r, w));
+                if !queue.is_empty() { tell(w) }
+                return Ok(connection(c));
+            }
         }
         network(server.listener.accept()).map(|(c, _)| connection(c))
     }

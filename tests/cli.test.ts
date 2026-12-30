@@ -20,6 +20,11 @@ test("run, build and check from the command line", () => {
         const program = process.platform === "win32" ? "app.exe" : "app"
         expect(loha("build", "app.loha")).toEqual({ code: 0, out: `built ${program}\n`, err: "" })
         expect(existsSync(join(folder, program))).toBe(true)
+        // Windows only starts programs by name that end in .exe, so the guide's `-o hello` gets one.
+        const hello = process.platform === "win32" ? "hello.exe" : "hello"
+        expect(loha("build", "app.loha", "-o", "hello")).toEqual({ code: 0, out: `built ${hello}\n`, err: "" })
+        expect(existsSync(join(folder, hello))).toBe(true)
+        expect(loha("build", "app.loha", "-o", "app.bin").out).toBe("built app.bin\n")
         expect(loha("build", "app.loha", "--rust").out).toContain("fn f_0_main()")
         writeFileSync(join(folder, "deep.loha"), "function f(n: int): int { return f(n + 1) + 1; } function main(): void { print(f(0)); }")
         expect(loha("run", "deep.loha").err).toContain("error L0610: ")
@@ -50,7 +55,9 @@ test("the command line protects files and explains what is wrong", async () => {
         write("lib/hi.loha", 'export function hi(): void { print("hi"); }')
 
         // Nothing may be written over source code, whatever its name is.
-        for (const args of [["app/main.loha", "-o", "app/main.loha"], ["app/main.loha", "-o", "./app/../lib/hi.loha"], ["app/main.loha", "--rust", "-o", "lib/hi.loha"], ["app/plain", "-o", "app/plain"]]) {
+        // On Windows, a program called `app/plain` becomes `app/plain.exe`, so the source is safe there.
+        const sameName = process.platform === "win32" ? [] : [["app/plain", "-o", "app/plain"]]
+        for (const args of [["app/main.loha", "-o", "app/main.loha"], ["app/main.loha", "-o", "./app/../lib/hi.loha"], ["app/main.loha", "--rust", "-o", "lib/hi.loha"], ["app/plain", "--rust", "-o", "app/plain"], ...sameName]) {
             const result = loha(["build", ...args])
             expect({ args, code: result.code, err: result.err }).toEqual({ args, code: 1, err: expect.stringContaining("this would replace your source file") })
         }

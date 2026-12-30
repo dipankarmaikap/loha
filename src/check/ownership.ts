@@ -8,7 +8,7 @@
  */
 import { diagnostic, type Diagnostic } from "../diagnostics/diagnostic"
 import type { Span } from "../diagnostics/span"
-import { isPlace, rootOf, type IrExpression, type IrFunction, type IrProgram, type IrStatement, type Label, type Local } from "../ir/ir"
+import { isPlace, joined, rootOf, type IrExpression, type IrFunction, type IrProgram, type IrStatement, type Label, type Local } from "../ir/ir"
 import { isFree } from "../ir/types"
 
 interface Loss {
@@ -314,7 +314,7 @@ class Ownership {
         const loss = state.get(local.id)
         if (loss === undefined) return
         const { span } = at
-        const again = loss.span.start === span.start && loss.span.file === span.file
+        const again = loss.span.file === span.file && loss.span.start <= span.start && span.end <= loss.span.end
         if (local.id < 0) {
             this.report("L0305", `\`${loss.name}\` changes while this loop goes through it`, span, "go through a `.clone()`, or collect the changes and make them after the loop", loss.why === "moved" ? "given away here" : "changed here", loss)
         } else if (loss.why === "moved" && loss.name === local.name) {
@@ -322,9 +322,9 @@ class Ownership {
         } else if (loss.why === "gone" && loss.name === "") {
             this.report("L0305", `\`${local.name}\` looks at an item of a list that is gone`, span, `store the list in a variable before the loop, or make \`${local.name}\` a \`.clone()\``, "this list has no name, so it only exists during the loop", loss)
         } else {
-            const what = loss.why === "gone" ? "no longer exists" : loss.why === "moved" ? "was moved" : "has changed"
+            const what = loss.why === "gone" ? "no longer exists" : loss.why === "moved" ? "was moved since" : "has changed since"
             const label = loss.why === "gone" ? "it only exists in this block" : loss.why === "moved" ? "moved here" : "changed here"
-            this.report("L0305", `\`${local.name}\` looks at \`${loss.name}\`, which ${what} since`, span, `read it again from \`${loss.name}\`, or make \`${local.name}\` a \`.clone()\``, label, loss)
+            this.report("L0305", `\`${local.name}\` looks at \`${loss.name}\`, which ${what}`, span, `read it again from \`${loss.name}\`, or make \`${local.name}\` a \`.clone()\``, label, loss)
         }
     }
 
@@ -356,7 +356,9 @@ class Ownership {
         const holds = e.kind === "call" || e.kind === "extern" || e.kind === "builtin" || e.kind === "binary" || e.kind === "text"
         const inside = holds ? [...calls, e] : calls
         const callee = e.kind === "call" && typeof e.callee !== "string" ? this.mentions(e.callee, calls) : []
-        return [...callee, ...parts(e).flatMap((p) => this.mentions(p, inside))]
+        // The first part of a joined text still waits when the last one is worked out.
+        const together = joined(e)
+        return [...callee, ...(together.length > 1 ? together : parts(e)).flatMap((p) => this.mentions(p, inside))]
     }
 
     private findConflicts(mentions: Mention[]): void {

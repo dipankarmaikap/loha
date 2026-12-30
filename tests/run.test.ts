@@ -109,3 +109,13 @@ test.concurrent("division by zero stops in every mode", async () => {
         expect(result.err).toContain("main.loha:3:7")
     }
 }, slow)
+
+test("a decimal exactly between two short ones prints as in TypeScript", async () => {
+    // Found by the nightly run on December 30, 2026. Rust rounds these up, TypeScript to the even digit.
+    const values = [204637027.587890625, 1125899906842624.125, 1125899906842623.875, 2 ** -24, 2 ** -25, 2 ** 60, 2 ** 70, 2 ** 77 * 3, 5e-324, 1.7976931348623157e308, 0.1 + 0.2, 1 / 3, 9007199254740993, 4.5, 0.5, 1e21, 123456789012345680000]
+    // Every value with a few bits after the point, near where 16 and 17 digits meet.
+    for (let i = 0; i < 400; i++) values.push((2 ** (20 + (i % 34)) + ((i * 7919) % 4096)) + (2 * i + 1) / 2 ** (1 + (i % 25)))
+    const all = [...values, ...values.map((v) => -v)]
+    const result = await execute("ties", main("while (true) { const line = readLine(); if (line === null) { return; } print(parseFloat(line) catch 0.0); }"), "run", true, { input: all.map((v) => v.toExponential(20)).join("\n") })
+    expect(result.out.trimEnd().split("\n")).toEqual(all.map(String))
+}, 60_000)

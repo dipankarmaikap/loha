@@ -1,6 +1,11 @@
 # Release plan: from this repository to something anyone can install
 
-**Status:** started on December 29, 2026. License, version, `--version`, `doctor`, `fmt` and the VS Code colors are done. The files are built on GitHub. Next: a first preview, to try the install commands on another computer.
+**Status:** started on December 29, 2026. License, version, `--version`, `doctor`, `fmt` and the VS Code colors are done. **0.1.0 is out as a preview since December 30, 2026.** Next: the owner tries it on another computer, and what gets in the way goes into 0.1.1.
+
+**For 0.1.1:**
+
+- [x] On Windows, `loha build hello.loha -o hello` made a file without `.exe`, which Windows does not start by name. The guide shows this command.
+- [x] The two bugs from the first nightly search, and a server on Windows that turned visitors away. See `CHANGELOG.md`.
 
 **Finished means:** someone who has never spoken to us installs the language on a clean computer, follows the guide and builds a small program without help.
 
@@ -41,9 +46,9 @@ A test on Windows showed that `bun build --compile` makes one file that runs pro
 | The file is about 160 MB, because Bun is inside | Offer it compressed. Acceptable for a preview |
 | Users still need Rust, and Rust needs a linker | **The hardest part of installing.** On Windows that is a large download from Microsoft |
 
-- [ ] A GitHub workflow that builds files for Windows, Linux (x64 and ARM) and macOS (Intel and ARM) when a version tag is pushed, runs the command-line tests with each file, and adds checksums. In `.github/workflows/release.yml`. All five files were built and tested on December 29, 2026. The part that makes a draft release has not run yet, because it needs a tag.
+- [x] A GitHub workflow that builds files for Windows, Linux (x64 and ARM) and macOS (Intel and ARM) when a version tag is pushed, runs the command-line tests with each file, and adds checksums. In `.github/workflows/release.yml`. It makes a draft, which a person publishes.
 - [x] The file has Bun inside, so `LICENSE-BUN.md` goes with it.
-- [ ] An install command for each system that downloads the right file, checks it and adds it to the path: `install.ps1` and `install.sh`. The steps by hand are in the README. Downloading can only be tried after the first release.
+- [x] An install command for each system that downloads the right file, checks it and adds it to the path: `install.ps1` and `install.sh`. The steps by hand are in the README. Downloading was tried on Windows only.
 - [x] A `doctor` command that checks for Rust and the linker, and says exactly what to install. The advice for a missing linker has not been tried on a computer without one yet.
 - [x] `--version` and `--help`.
 - [ ] Decide on the oldest Rust version that works, test with it, and give a clear error for older ones.
@@ -71,11 +76,12 @@ People judge a language by its first minutes in an editor.
 
 ## 4. Documents
 
-- [ ] **README:** what it is, a short program, how to install, five minutes to a first program, what works, what does not, and honest speed numbers with the system they were measured on.
-- [ ] **Guide:** correct today, and its examples are tested. It needs a part about installing and commands as users type them.
+- [x] **README:** what it is, a short program, how to install, five minutes to a first program, what works, what does not, and honest speed numbers with the system they were measured on.
+- [x] **Guide:** its examples are tested. It starts with installing.
 - [ ] **A page for each error**, made from `src/diagnostics/codes.ts`.
 - [ ] **For AI agents:** one short file with the rules and common mistakes, because no model has seen this language. Test it with an agent that sees nothing else, as was done for the guide.
-- [ ] `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, and forms for reporting a bug.
+- [x] `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, and forms for reporting a bug.
+- [ ] Turn on private security reports on GitHub, which `SECURITY.md` points to: Settings, then Advanced Security.
 - [ ] Move plans that only matter to us out of the way of new visitors.
 - [ ] Repository: description, topics, link to the guide.
 
@@ -94,8 +100,8 @@ A website can wait until the README is not enough.
 1. Fix the bugs from the testing plan.
 2. ~~Decide on license and version.~~ Done.
 3. ~~`--version`, `doctor`, `fmt`, and colors in VS Code.~~ Done.
-4. The workflow that builds the files, and the install commands.
-5. README and the other documents.
+4. ~~The workflow that builds the files, and the install commands.~~ Done.
+5. README and the other documents. Only the pages for errors and the file for AI agents are left.
 6. The checks above, then release 0.1.0 as a preview.
 
 The speed plan can come after the release. Correct and easy to install matters more to the first users than faster.

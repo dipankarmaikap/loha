@@ -184,3 +184,8 @@ export function reachesEnd(body: IrStatement[]): boolean {
         }
     })
 }
+
+/** The parts of `a + b + c` when that is text. They are joined in one step, however the brackets are placed. */
+export function joined(e: IrExpression): IrExpression[] {
+    return e.kind === "binary" && e.operator === "+" && e.type.kind === "string" ? [...joined(e.left), ...joined(e.right)] : [e]
+}

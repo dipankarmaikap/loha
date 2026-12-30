@@ -2,6 +2,22 @@
 
 Everything you need to write Loha. If you know TypeScript, most of this looks familiar, so read the parts marked **Different** first. Every example here is checked by the tests.
 
+## Install
+
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/dipankarmaikap/loha/master/install.ps1 | iex
+```
+
+Linux and macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dipankarmaikap/loha/master/install.sh | sh
+```
+
+Open a new terminal and run `loha doctor`. Loha uses Rust and a linker to make programs, and `doctor` says what to install when one is missing. To update Loha, run the install command again.
+
 ## Start
 
 ```ts
@@ -17,7 +33,7 @@ Save this as `hello.loha`. A program starts in `main`, which takes nothing and r
 | `loha run hello.loha` | Builds and runs. Words after the file go to the program |
 | `loha check hello.loha` | Only looks for mistakes. `--json` gives the result to a tool |
 | `loha test hello.loha` | Runs the tests and tries the promises |
-| `loha build hello.loha --release -o hello` | Makes a fast program. `--checked` keeps the checks for numbers that grow too big |
+| `loha build hello.loha --release -o hello` | Makes a fast program, `hello.exe` on Windows. `--checked` keeps the checks for numbers that grow too big |
 | `loha fmt .` | Gives all files in the folder the one Loha style. `--check` only names the files that differ |
 | `loha doctor` | Checks that Rust and its linker are installed, and says what to do if not |
 | `loha explain L0301` | Explains an error, with a wrong and a right example |

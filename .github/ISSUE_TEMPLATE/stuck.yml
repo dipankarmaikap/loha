@@ -1,0 +1,16 @@
+name: I got stuck
+description: Installing, the guide, or something that is hard to write in Loha
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you wanted to do
+    validations:
+      required: true
+  - type: textarea
+    id: stuck
+    attributes:
+      label: Where you got stuck
+      description: Code, commands and messages help.
+    validations:
+      required: true

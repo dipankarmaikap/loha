@@ -4,7 +4,7 @@ Four documents go into more detail:
 
 - `docs/TESTING-PLAN.md`: the bugs that were found, why the tests missed them, and how to find the rest.
 - `docs/SPEED-REPORT.md`: why some programs are faster or slower than Rust.
-- `docs/SPEED-PLAN.md`: how to get faster than plain Rust behind the scenes, and how to prove that nothing breaks. Start after the testing plan.
+- `docs/SPEED-PLAN.md`: how to get faster than plain Rust behind the scenes, and how to prove that nothing breaks. The testing plan is done, so this can start.
 - `docs/RELEASE-PLAN.md`: name, version, installing, editor, formatting and documents. It can go before the speed plan.
 
 ## Done since version 1 was first complete
@@ -20,6 +20,7 @@ Four documents go into more detail:
 - The fuzzer also runs programs, and compares checked with release builds.
 - About 30 bugs where two features meet, and two new checkers that look for more: `tests/flow.ts` and `tests/generate.ts`.
 - Statements run from left to right, as in TypeScript, and decimal numbers print as in TypeScript.
+- All steps of the testing plan: the checker is broken on purpose to see whether the tests notice, and programs that mean the same are treated the same.
 
 ## Speed now
 
@@ -37,7 +38,6 @@ Fastest of 7 to 25 runs in ms, on December 29, 2026, Windows. Measure again with
 
 ## Still open for version 1
 
-- [ ] The open steps of `docs/TESTING-PLAN.md`: break the compiler on purpose, and programs that mean the same.
 - [ ] Sending waits for a slow visitor until the time limit.
 
 ## Leave for later versions

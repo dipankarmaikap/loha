@@ -321,9 +321,10 @@ export class Names {
     }
 
     private findRecursion(): void {
+        for (const object of inCircles(this.objects, false)) object.recursive = true
+        const endless = inCircles(this.objects, true)
         for (const object of this.objects) {
-            if (reaches(object, object.id, false, new Set())) object.recursive = true
-            if (reaches(object, object.id, true, new Set())) {
+            if (endless.has(object)) {
                 this.report("L0422", `\`${object.name}\` contains itself, so it would never end`, object.span!, `use \`${object.name} | null\` or \`${object.name}[]\` for the field`)
             }
         }
@@ -347,23 +348,68 @@ export class Names {
     }
 }
 
-/** Whether `type` leads back to an object. `directly` ignores everything that can end, such as `null` or an array. */
-function reaches(type: Type, id: number, directly: boolean, seen: Set<number>, start = true): boolean {
+/** The objects that a type holds. `directly` ignores everything that can end, such as `null` or an array. */
+function objectsIn(type: Type, directly: boolean): ObjectType[] {
     switch (type.kind) {
         case "object":
-            if (type.id === id && !start) return true
-            if (seen.has(type.id)) return false
-            seen.add(type.id)
-            return type.fields.some((f) => reaches(f.type, id, directly, seen, false))
+            return [type]
         case "union":
-            return !directly && type.members.some((m) => reaches(m, id, directly, seen, false))
+            return directly ? [] : type.members
         case "nullable":
-            return !directly && reaches(type.inner, id, directly, seen, false)
+            return directly ? [] : objectsIn(type.inner, directly)
         case "array":
-            return !directly && reaches(type.item, id, directly, seen, false)
+            return directly ? [] : objectsIn(type.item, directly)
         case "map":
-            return !directly && reaches(type.value, id, directly, seen, false)
+            return directly ? [] : objectsIn(type.value, directly)
         default:
-            return false
+            return []
     }
+}
+
+/**
+ * The objects that lead back to themselves. Goes through every type once, with
+ * the method of Tarjan: `low` is the earliest open object that can be reached,
+ * and objects with the same one form a circle. Without calls inside each
+ * other, because a chain of types can be long.
+ */
+function inCircles(objects: ObjectType[], directly: boolean): Set<ObjectType> {
+    const found = new Set<ObjectType>()
+    const low = new Map<ObjectType, number>()
+    const order = new Map<ObjectType, number>()
+    const open: ObjectType[] = []
+    const isOpen = new Set<ObjectType>()
+    for (const start of objects) {
+        const path: { object: ObjectType; next: ObjectType[]; at: number }[] = []
+        const enter = (object: ObjectType) => {
+            order.set(object, order.size)
+            low.set(object, order.get(object)!)
+            open.push(object)
+            isOpen.add(object)
+            path.push({ object, next: object.fields.flatMap((f) => objectsIn(f.type, directly)), at: 0 })
+        }
+        if (!order.has(start)) enter(start)
+        while (path.length > 0) {
+            const step = path.at(-1)!
+            const { object } = step
+            const to = step.next[step.at++]
+            if (to !== undefined) {
+                if (to === object) found.add(object)
+                if (!order.has(to)) enter(to)
+                else if (isOpen.has(to)) low.set(object, Math.min(low.get(object)!, order.get(to)!))
+                continue
+            }
+            path.pop()
+            if (path.length > 0) {
+                const before = path.at(-1)!.object
+                low.set(before, Math.min(low.get(before)!, low.get(object)!))
+            }
+            if (low.get(object) !== order.get(object)) continue
+            const circle = open.splice(open.lastIndexOf(object))
+            for (const o of circle) {
+                isOpen.delete(o)
+                if (circle.length > 1) found.add(o)
+            }
+        }
+    }
+    return found
 }
